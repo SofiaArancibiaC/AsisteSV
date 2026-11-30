@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Debug Eureka",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/eureka",
+      "mainClass": "com.js.smartvolt.eureka.Asiste-apiEurekaApplication",
+      "projectName": "com-js-smartvolt-eureka",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
+      "type": "java",
+      "name": "Debug ms-asiste-api",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/ms-asiste-api",
+      "mainClass": "com.js.smartvolt.asiste-api.Asiste-apiAsiste-apiApplication",
+      "projectName": "com-js-smartvolt-asiste-api",
+      "envFile": "${workspaceFolder}/.env"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Debug All Services",
+      "configurations": [
+        "Debug Eureka",
+        "Debug ms-asiste-api"
+      ]
+    }
+  ]
+}
