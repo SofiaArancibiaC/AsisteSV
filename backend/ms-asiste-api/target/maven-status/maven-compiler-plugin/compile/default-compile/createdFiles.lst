@@ -1,0 +1,12 @@
+com\js\smartvolt\asiste_api\model\Alerta.class
+com\js\smartvolt\asiste_api\model\Turno.class
+com\js\smartvolt\asiste_api\model\HoraExtra.class
+com\js\smartvolt\asiste_api\model\Faena.class
+com\js\smartvolt\asiste_api\model\EstadoAsistencia.class
+com\js\smartvolt\asiste_api\AsisteApiAsisteApiApplication.class
+com\js\smartvolt\asiste_api\model\RecuperarUsuario.class
+com\js\smartvolt\asiste_api\model\Rol.class
+com\js\smartvolt\asiste_api\model\Usuario.class
+com\js\smartvolt\asiste_api\model\TipoMarca.class
+com\js\smartvolt\asiste_api\model\Asistencia.class
+com\js\smartvolt\asiste_api\model\EstadoHorasExtras.class
