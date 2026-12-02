@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -25,6 +26,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +54,7 @@ data class ValidacionPresencia(
     val gpsDentroFaena: Boolean,
     val balizaDetectada: Boolean,
     val rssiDbm: Int? = null,
+    val balizaEstadoTexto: String? = null,
 )
 
 @Composable
@@ -55,20 +62,32 @@ fun InicioView(
     codigoOperario: String,
     nombreFaena: String,
     fecha: LocalDate,
-    inicioTurno: LocalTime,
-    finTurno: LocalTime,
+    inicioTurno: LocalTime?,
+    finTurno: LocalTime?,
+    turnoAsignado: Boolean = true,
     frente: String,
     validacion: ValidacionPresencia,
     sinConexion: Boolean,
     onMarcarEntrada: () -> Unit,
+    onMarcarSalida: () -> Unit = {},
+    entradaHecha: Boolean = false,
+    salidaHecha: Boolean = false,
+    horaEntrada: String? = null,
+    horaSalida: String? = null,
     onVerCalendario: () -> Unit = {},
-    textoBoton: String = "MARCAR ENTRADA",
     aviso: String? = null,
     cargando: Boolean = false,
     mapa: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
+
+    var confirmarSalida by remember { mutableStateOf(false) }
+    var accionCargando by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(cargando) {
+        if (!cargando) accionCargando = null
+    }
 
     Column(
         modifier = modifier
@@ -165,23 +184,72 @@ fun InicioView(
                 Spacer(Modifier.weight(1f))
             }
 
-            // Botón principal
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
-                    .clip(MaterialTheme.shapes.large)
-                    .background(if (cargando) SolidColor(cs.surfaceVariant) else DegradadoMarca)
-                    .clickable(enabled = !cargando) { onMarcarEntrada() },
-                contentAlignment = Alignment.Center
+            // Botones de entrada y salida
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = if (cargando) "LEYENDO GPS..." else textoBoton,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = if (cargando) cs.onSurfaceVariant else FondoArriba
+                BotonMarca(
+                    titulo = "ENTRADA",
+                    detalle = when {
+                        !turnoAsignado -> "Sin turno asignado"
+                        entradaHecha -> "Registrada ${horaEntrada ?: ""}".trim()
+                        else -> "Marcar ingreso"
+                    },
+                    habilitado = turnoAsignado && !entradaHecha && !salidaHecha,
+                    cargando = accionCargando == "entrada" && cargando,
+                    destacado = !entradaHecha,
+                    onClick = {
+                        accionCargando = "entrada"
+                        onMarcarEntrada()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                BotonMarca(
+                    titulo = "SALIDA",
+                    detalle = when {
+                        salidaHecha -> "Registrada ${horaSalida ?: ""}".trim()
+                        entradaHecha -> "Marcar egreso"
+                        else -> "Requiere entrada"
+                    },
+                    habilitado = entradaHecha && !salidaHecha,
+                    cargando = accionCargando == "salida" && cargando,
+                    destacado = entradaHecha && !salidaHecha,
+                    onClick = { confirmarSalida = true },
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
+    }
+
+    if (confirmarSalida) {
+        AlertDialog(
+            onDismissRequest = { confirmarSalida = false },
+            title = { Text("Confirmar salida") },
+            text = {
+                Text(
+                    "¿Registrar tu salida ahora? Se cerrará tu jornada de hoy " +
+                            "y no podrás deshacerlo desde la app."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarSalida = false
+                        accionCargando = "salida"
+                        onMarcarSalida()
+                    }
+                ) {
+                    Text("Sí, marcar salida")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarSalida = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
@@ -190,10 +258,56 @@ fun InicioView(
 // ============================================================
 
 @Composable
+private fun BotonMarca(
+    titulo: String,
+    detalle: String,
+    habilitado: Boolean,
+    cargando: Boolean,
+    destacado: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    val fondo: androidx.compose.ui.graphics.Brush = when {
+        !habilitado || cargando -> SolidColor(cs.surfaceVariant)
+        destacado -> DegradadoMarca
+        else -> SolidColor(cs.primaryContainer)
+    }
+    val colorTexto = when {
+        !habilitado || cargando -> cs.onSurfaceVariant
+        destacado -> FondoArriba
+        else -> cs.onPrimaryContainer
+    }
+
+    Box(
+        modifier = modifier
+            .height(76.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(fondo)
+            .clickable(enabled = habilitado && !cargando) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.titleMedium,
+                color = colorTexto
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (cargando) "LEYENDO GPS..." else detalle,
+                style = MaterialTheme.typography.labelSmall,
+                color = colorTexto.copy(alpha = 0.85f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun TarjetaTurno(
     fecha: LocalDate,
-    inicio: LocalTime,
-    fin: LocalTime,
+    inicio: LocalTime?,
+    fin: LocalTime?,
     frente: String
 ) {
     val cs = MaterialTheme.colorScheme
@@ -214,7 +328,11 @@ private fun TarjetaTurno(
                 color = cs.onSurfaceVariant
             )
             Text(
-                text = "${inicio.format(hora)} – ${fin.format(hora)}",
+                text = if (inicio == null) {
+                    "SIN TURNO ASIGNADO"
+                } else {
+                    "${inicio.format(hora)} – ${fin?.format(hora) ?: "--:--"}"
+                },
                 style = MaterialTheme.typography.headlineMedium,
                 color = cs.onSurface
             )
@@ -230,11 +348,11 @@ private fun TarjetaTurno(
 @Composable
 private fun TarjetaValidacion(v: ValidacionPresencia) {
     val cs = MaterialTheme.colorScheme
-    val baliza = if (v.balizaDetectada) {
-        "✓ ${v.rssiDbm ?: "--"} dBm" to true
+    val baliza = (v.balizaEstadoTexto ?: if (v.balizaDetectada) {
+        "✓ ${v.rssiDbm ?: "--"} dBm"
     } else {
-        "✕ NO DETECTADA" to false
-    }
+        "✕ NO DETECTADA"
+    }) to v.balizaDetectada
 
     TarjetaConBorde {
         Column(modifier = Modifier.padding(16.dp)) {

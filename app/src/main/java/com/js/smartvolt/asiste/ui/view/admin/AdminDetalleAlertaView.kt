@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.js.smartvolt.asiste.model.EstadoAsistencia
 import com.js.smartvolt.asiste.model.admin.Alerta
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
 import com.js.smartvolt.asiste.ui.components.*
@@ -38,11 +39,13 @@ import kotlinx.coroutines.launch
 // ---------------------------------------------------------------
 private fun Alerta.esValidada() = estado.equals("VALIDADA", ignoreCase = true)
 private fun Alerta.esRechazada() = estado.equals("RECHAZADA", ignoreCase = true)
+private fun Alerta.esEnRevision() = estado.contains("REVISION", ignoreCase = true)
 private fun Alerta.esSospechosa() = estado.contains("SOSPECH", ignoreCase = true)
 
 private fun Alerta.icono(): ImageVector = when {
     esValidada() -> Icons.Filled.Check
     esRechazada() -> Icons.Filled.Close
+    esEnRevision() -> Icons.Filled.Warning
     esSospechosa() -> Icons.Filled.Warning
     else -> Icons.Filled.Info
 }
@@ -50,6 +53,7 @@ private fun Alerta.icono(): ImageVector = when {
 private fun Alerta.etiqueta(): String = when {
     esValidada() -> "Validada"
     esRechazada() -> "Rechazada"
+    esEnRevision() -> "En revisión"
     esSospechosa() -> "Sospechosa"
     else -> estado.lowercase().replaceFirstChar { it.uppercase() }
 }
@@ -62,7 +66,12 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val alertaDao = DatabaseProvider.getAlertaDao(context)
+    val asistenciaDao = DatabaseProvider.getAsistenciaDao(context)
+    val faenaDao = DatabaseProvider.getFaenaDao(context)
+    val usuarioDao = DatabaseProvider.getUsuarioDao(context)
     val alertas by alertaDao.getAll().collectAsState(initial = emptyList())
+    val faenas by faenaDao.getAll().collectAsState(initial = emptyList())
+    val usuarios by usuarioDao.getAll().collectAsState(initial = emptyList())
     val alerta = alertas.firstOrNull { it.id.toString() == id }
 
     var nota by remember { mutableStateOf("") }
@@ -91,8 +100,10 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
         val colorEstado = MaterialTheme.estados.deAlerta(alerta.estado)
         val resuelta = alerta.esValidada() || alerta.esRechazada()
         val alertasOperario = alertas.count { it.codigoOperario == alerta.codigoOperario }
+        val operario = usuarios.firstOrNull { it.codigo == alerta.codigoOperario }
+        val nombreFaena = faenas.firstOrNull { it.id == alerta.faenaId }?.nombre
 
-        AdminHeader("DETALLE DE ALERTA", alerta.codigoOperario.toString(), onBack)
+        AdminHeader("DETALLE DE ALERTA", operario?.nombre ?: alerta.codigoOperario.toString(), onBack)
 
         Spacer(Modifier.height(Medidas.EspacioL))
 
@@ -134,12 +145,13 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
 
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = alerta.codigoOperario.toString(),
+                            text = operario?.nombre?.ifBlank { alerta.codigoOperario }
+                                ?: alerta.codigoOperario.toString(),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${alerta.tipoMarca} · ${alerta.hora}",
+                            text = "${alerta.codigoOperario} · ${alerta.tipoMarca} · ${alerta.hora}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -173,9 +185,11 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
             DivisorSuave()
             FilaDato("Tipo de marca", alerta.tipoMarca.toString())
             DivisorSuave()
-            FilaDato("Hora", alerta.hora.toString())
+            FilaDato("Operario", operario?.nombre ?: "No disponible")
             DivisorSuave()
-            FilaDato("Faena ID", alerta.faenaId.toString())
+            FilaDato("Faena", nombreFaena ?: "No disponible")
+            DivisorSuave()
+            FilaDato("Hora", alerta.hora.toString())
         }
 
         Spacer(Modifier.height(Medidas.EspacioM))
@@ -212,7 +226,16 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
             OutlinedButton(
                 onClick = {
                     alerta?.let { a ->
-                        scope.launch { alertaDao.upsert(a.copy(estado = "RECHAZADA")) }
+                        scope.launch {
+                            alertaDao.upsert(a.copy(estado = "RECHAZADA"))
+                            a.asistenciaId?.let { id ->
+                                asistenciaDao.getById(id)?.let { asistencia ->
+                                    asistenciaDao.upsert(
+                                        asistencia.copy(estado = EstadoAsistencia.RECHAZADA)
+                                    )
+                                }
+                            }
+                        }
                     }
                 },
                 enabled = !resuelta,
@@ -235,7 +258,22 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
             Button(
                 onClick = {
                     alerta?.let { a ->
-                        scope.launch { alertaDao.upsert(a.copy(estado = "VALIDADA")) }
+                        scope.launch {
+                            alertaDao.upsert(a.copy(estado = "VALIDADA"))
+                            a.asistenciaId?.let { id ->
+                                asistenciaDao.getById(id)?.let { asistencia ->
+                                    val atrasada = asistencia.registro?.isAfter(
+                                        asistencia.inicioTurno.plusMinutes(10)
+                                    ) == true
+                                    asistenciaDao.upsert(
+                                        asistencia.copy(
+                                            estado = if (atrasada) EstadoAsistencia.ATRASADA
+                                            else EstadoAsistencia.CUMPLIDA
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 },
                 enabled = !resuelta,

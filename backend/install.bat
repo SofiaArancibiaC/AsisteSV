@@ -9,8 +9,7 @@ rmdir /s /q %USERPROFILE%\.m2
 
 REM Paso 2: Eliminar carpetas target de los proyectos
 echo Eliminando carpetas target ...
-rmdir /s /q C:\Github\AsisteSV\backend\eureka\target
-rmdir /s /q C:\Github\AsisteSV\backend\ms-asiste-api\target
+rmdir /s /q C:\Github\AsisteSV\backend\eureka\target
 
 REM Paso 3: Instalar todas las dependencias forzadamente
 echo Descargando dependencias nuevamente con Maven ...

@@ -54,10 +54,12 @@ private val formatoFecha: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM
 // Pantalla
 // ---------------------------------------------------------------
 @Composable
-fun HistorialView() {
+fun HistorialView(usuarioId: Long) {
     val context = LocalContext.current
     val repo = remember { AsistenciaRepository(DatabaseProvider.getAsistenciaDao(context)) }
-    val attendances by repo.getAll().collectAsState(initial = emptyList())
+    val attendances by remember(usuarioId) {
+        repo.getAllByUsuario(usuarioId)
+    }.collectAsState(initial = emptyList())
 
     val ordenadas = remember(attendances) { attendances.sortedByDescending { it.fecha } }
     val cumplidas = attendances.count { it.estado == EstadoAsistencia.CUMPLIDA }

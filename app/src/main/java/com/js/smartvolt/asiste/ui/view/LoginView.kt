@@ -20,23 +20,29 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.js.smartvolt.asiste.R
+import com.js.smartvolt.asiste.session.LoginPreferences
 import com.js.smartvolt.asiste.ui.components.GradientButton
 import com.js.smartvolt.asiste.ui.theme.*
 
 @Composable
 fun LoginView(
-    onLogin: (correo: String, pass: String) -> Unit = { _, _ -> },
+    onLogin: (correo: String, pass: String, recordar: Boolean) -> Unit = { _, _, _ -> },
     onOlvideClave: () -> Unit={},
     error: String? = null,
-    cargando: Boolean = false
+    cargando: Boolean = false,
+    onBiometria: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val correoGuardado = remember { LoginPreferences.correoRecordado(context).orEmpty() }
+
     //Estados
-    var correo by remember { mutableStateOf("") }
+    var correo by remember(correoGuardado) { mutableStateOf(correoGuardado) }
     var pass by remember { mutableStateOf("") }
     var passVisible by remember { mutableStateOf(false) }
-    var recordar by remember { mutableStateOf(true) }
+    var recordar by remember(correoGuardado) { mutableStateOf(correoGuardado.isNotBlank()) }
 
     Column(
         //Cambio color de fondo
@@ -79,7 +85,7 @@ fun LoginView(
             value = correo,
             onValueChange = { correo = it },
             singleLine = true,
-            placeholder = { Text("tecnico@serviciosvolt.cl", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            placeholder = { Text("nombre@empresa.cl", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             leadingIcon = { Icon(Icons.Default.Email, contentDescription = "Correo") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             shape = RoundedCornerShape(14.dp),
@@ -175,13 +181,32 @@ fun LoginView(
         // Botón con degradado
         GradientButton(
             text = "INICIAR SESIÓN",
-            onClick = { onLogin(correo, pass) },
+            onClick = { onLogin(correo, pass, recordar) },
             enabled = !cargando,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp)
                 .background(DegradadoMarca, RoundedCornerShape(16.dp))
             )
+
+        if (onBiometria != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onBiometria,
+                enabled = !cargando,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Icon(Icons.Default.Fingerprint, contentDescription = "Huella")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "DESBLOQUEAR CON HUELLA",
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
     }
 }
 

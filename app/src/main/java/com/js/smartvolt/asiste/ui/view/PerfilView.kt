@@ -29,7 +29,7 @@ import com.js.smartvolt.asiste.ui.theme.tenue
 import kotlinx.coroutines.flow.first
 
 @Composable
-fun PerfilView(codigoOperario: String = "OP-014") {
+fun PerfilView(codigoOperario: String) {
     val context = LocalContext.current
     val vm: PerfilViewModel = viewModel(factory = PerfilViewModelFactory(
         UsuarioRepository(DatabaseProvider.getUsuarioDao(context)),

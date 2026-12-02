@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model.admin
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -18,7 +19,11 @@ enum class Rol { OPERARIO, CAPATAZ, ADMIN }
             onUpdate = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["faenaId"])]
+    indices = [
+        Index(value = ["faenaId"]),
+        Index(value = ["correo"], unique = true),
+        Index(value = ["codigo"], unique = true)
+    ]
 )
 data class Usuario(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -28,5 +33,9 @@ data class Usuario(
     val codigo: String,
     val rol: Rol,
     val faenaId: Long,
-    val activo: Boolean = true
+    val activo: Boolean = true,
+    @ColumnInfo(defaultValue = "''")
+    val preguntaSeguridad: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val respuestaSeguridadHash: String = ""
 )

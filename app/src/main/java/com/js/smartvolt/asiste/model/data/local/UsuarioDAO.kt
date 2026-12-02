@@ -16,6 +16,15 @@ interface UsuarioDAO {
     @Query("SELECT * FROM usuario WHERE correo = :correo AND passwordHash = :hash LIMIT 1")
     suspend fun login(correo: String, hash: String): Usuario?
 
+    @Query("SELECT * FROM usuario WHERE correo = :correo LIMIT 1")
+    suspend fun getByCorreo(correo: String): Usuario?
+
+    @Query("UPDATE usuario SET passwordHash = :hash WHERE id = :id")
+    suspend fun actualizarPassword(id: Long, hash: String)
+
+    @Query("UPDATE usuario SET preguntaSeguridad = :pregunta, respuestaSeguridadHash = :respuestaHash WHERE id = :id")
+    suspend fun actualizarRecuperacion(id: Long, pregunta: String, respuestaHash: String)
+
     @Query("SELECT * FROM usuario")
     fun getAll(): Flow<List<Usuario>>
 

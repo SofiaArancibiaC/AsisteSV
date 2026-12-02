@@ -1,47 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
-                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
-
-    <!-- Modelo base de Maven -->
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!--
-        *******************************************
-        CGV INICIO: PERSONALIZAR PARA CADA PROYECTO
-        *******************************************
-    -->
-
-    <!-- Herencia del proyecto padre que centraliza configuracion, BOM y versiones -->
     <parent>
         <groupId>com.js.smartvolt</groupId>
-        <artifactId>asiste-api</artifactId>
+        <artifactId>asiste-backend</artifactId>
         <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <!-- Coordenadas GAV (GroupId, ArtifactId, Version) de este modulo -->
-    <groupId>com.js.smartvolt</groupId>
     <artifactId>com-js-smartvolt-eureka</artifactId>
-    <version>1.0-SNAPSHOT</version>
-
-    <!-- Nombre y descripcion del modulo Eureka Server -->
     <name>Asiste-api - Eureka Module</name>
     <description>Netflix Eureka: Dynamic microservice discovery, registration, and lookup.</description>
 
-    <!--
-        *******************************************
-        CGV FIN: PERSONALIZAR PARA CADA PROYECTO
-        *******************************************
-    -->
-
-    <!-- Forma de empaquetado es .jar -->
     <packaging>jar</packaging>
 
-    <!-- Dependencias necesarias para este microservicio -->
     <dependencies>
-
-        <!-- Eureka server -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-server</artifactId>
