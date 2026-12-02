@@ -24,6 +24,20 @@ object DatabaseProvider {
         }
     }
 
+    private val MIGRACION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE turno ADD COLUMN horarioFin TEXT")
+            db.execSQL("ALTER TABLE faena ADD COLUMN frente TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
+    private val MIGRACION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE usuario ADD COLUMN preguntaSeguridad TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE usuario ADD COLUMN respuestaSeguridadHash TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
     private fun database(context: Context): AppDatabase {
         if (db == null) {
             db = Room.databaseBuilder(
@@ -31,7 +45,7 @@ object DatabaseProvider {
                 AppDatabase::class.java,
                 "asiste.db"
             )
-                .addMigrations(MIGRACION_6_7, MIGRACION_7_8)
+                .addMigrations(MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9, MIGRACION_9_10)
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .build()

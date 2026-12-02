@@ -190,8 +190,9 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
     var original by remember(id) { mutableStateOf<Faena?>(null) }
 
     var nombre by remember(id) { mutableStateOf("") }
-    var latitud by remember(id) { mutableStateOf("-33.4489") }
-    var longitud by remember(id) { mutableStateOf("-70.6693") }
+    var frente by remember(id) { mutableStateOf("") }
+    var latitud by remember(id) { mutableStateOf("") }
+    var longitud by remember(id) { mutableStateOf("") }
     var radio by remember(id) { mutableStateOf("100") }
     var balizaUuid by remember(id) { mutableStateOf("") }
     var major by remember(id) { mutableStateOf("") }
@@ -216,6 +217,7 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
         }
         original = cargada
         nombre = cargada.nombre
+        frente = cargada.frente
         latitud = cargada.latitud.toString()
         longitud = cargada.longitud.toString()
         radio = cargada.radioMetros.toString()
@@ -294,6 +296,16 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
                     onValorChange = { nombre = it },
                     etiqueta = "Nombre de la faena",
                     ayuda = "Obligatorio",
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(Medidas.EspacioM))
+
+                CampoTexto(
+                    valor = frente,
+                    onValorChange = { frente = it },
+                    etiqueta = "Frente de trabajo",
+                    ayuda = "Ej: Frente Norte. Si se deja vacío se muestra el nombre de la faena.",
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -406,6 +418,7 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
                     val faena = Faena(
                         id = id ?: 0,
                         nombre = nombre.trim(),
+                        frente = frente.trim(),
                         presentes = original?.presentes ?: 0,
                         total = original?.total ?: 0,
                         latitud = latValor!!,

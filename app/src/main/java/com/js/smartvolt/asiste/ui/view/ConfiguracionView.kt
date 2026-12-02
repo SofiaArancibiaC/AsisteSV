@@ -77,6 +77,7 @@ fun ConfiguracionView() {
     var accesoRapido by remember { mutableStateOf(BiometricSessionManager.haySesion(context)) }
     var mostrarDialogoDesvincular by remember { mutableStateOf(false) }
     var mostrarDialogoClave by remember { mutableStateOf(false) }
+    var mostrarDialogoSeguridad by remember { mutableStateOf(false) }
     var simularBaliza by remember { mutableStateOf(BalizaSimulacion.activa(context)) }
     val biometriaFuerte = remember { BiometricSessionManager.admite(context) }
     val usuarioDao = remember { DatabaseProvider.getUsuarioDao(context) }
@@ -276,6 +277,35 @@ fun ConfiguracionView() {
                 enabled = SessionManager.usuario != null
             ) {
                 Text("CAMBIAR CONTRASEÑA")
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = Medidas.EspacioM),
+                color = MaterialTheme.colorScheme.outline
+            )
+
+            val preguntaActual = SessionManager.usuario?.preguntaSeguridad.orEmpty()
+            Text(
+                text = "Pregunta de seguridad",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (preguntaActual.isBlank()) {
+                    "Sin configurar. La necesitas para recuperar tu contraseña si la olvidas."
+                } else {
+                    "Configurada: $preguntaActual"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Medidas.EspacioM))
+            OutlinedButton(
+                onClick = { mostrarDialogoSeguridad = true },
+                enabled = SessionManager.usuario != null
+            ) {
+                Text(if (preguntaActual.isBlank()) "CONFIGURAR PREGUNTA" else "CAMBIAR PREGUNTA")
             }
         }
 
@@ -537,6 +567,142 @@ fun ConfiguracionView() {
             dismissButton = {
                 TextButton(
                     onClick = { mostrarDialogoClave = false },
+                    enabled = !guardando
+                ) {
+                    Text("CANCELAR")
+                }
+            }
+        )
+    }
+
+    if (mostrarDialogoSeguridad) {
+        var pregunta by remember {
+            mutableStateOf(SessionManager.usuario?.preguntaSeguridad.orEmpty())
+        }
+        var respuesta by remember { mutableStateOf("") }
+        var actual by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        var guardando by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { if (!guardando) mostrarDialogoSeguridad = false },
+            title = {
+                Text(
+                    if (SessionManager.usuario?.preguntaSeguridad.isNullOrBlank()) {
+                        "Configurar pregunta de seguridad"
+                    } else {
+                        "Cambiar pregunta de seguridad"
+                    }
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        "Se usará para recuperar tu contraseña sin depender del administrador. " +
+                                "La respuesta no distingue mayúsculas ni espacios al inicio o al final.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Medidas.EspacioM))
+                    OutlinedTextField(
+                        value = pregunta,
+                        onValueChange = { pregunta = it; error = null },
+                        label = { Text("Pregunta") },
+                        singleLine = true,
+                        enabled = !guardando,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(Medidas.EspacioS))
+                    OutlinedTextField(
+                        value = respuesta,
+                        onValueChange = { respuesta = it; error = null },
+                        label = { Text("Respuesta") },
+                        singleLine = true,
+                        enabled = !guardando,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(Medidas.EspacioS))
+                    OutlinedTextField(
+                        value = actual,
+                        onValueChange = { actual = it; error = null },
+                        label = { Text("Contraseña actual") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        enabled = !guardando,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    error?.let {
+                        Spacer(Modifier.height(Medidas.EspacioS))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !guardando,
+                    onClick = {
+                        val usuario = SessionManager.usuario
+                        if (usuario == null) {
+                            error = "La sesión no es válida. Vuelve a iniciar sesión."
+                        } else if (pregunta.trim().length < 8) {
+                            error = "La pregunta debe tener al menos 8 caracteres."
+                        } else if (respuesta.trim().length < 3) {
+                            error = "La respuesta debe tener al menos 3 caracteres."
+                        } else if (actual.isBlank()) {
+                            error = "Ingresa tu contraseña actual."
+                        } else {
+                            scope.launch {
+                                guardando = true
+                                val cuenta = usuarioDao.getByCodigo(usuario.codigo)
+                                if (cuenta == null) {
+                                    error = "No se encontró tu cuenta."
+                                    guardando = false
+                                    return@launch
+                                }
+                                val actualOk = withContext(Dispatchers.Default) {
+                                    PasswordHasher.verify(actual, cuenta.passwordHash)
+                                }
+                                if (!actualOk) {
+                                    error = "La contraseña actual no es correcta."
+                                    guardando = false
+                                    return@launch
+                                }
+                                val respuestaHash = withContext(Dispatchers.Default) {
+                                    PasswordHasher.hash(respuesta.trim().lowercase())
+                                }
+                                usuarioDao.actualizarRecuperacion(
+                                    cuenta.id,
+                                    pregunta.trim(),
+                                    respuestaHash
+                                )
+                                SessionManager.set(
+                                    cuenta.copy(
+                                        preguntaSeguridad = pregunta.trim(),
+                                        respuestaSeguridadHash = respuestaHash
+                                    )
+                                )
+                                guardando = false
+                                mostrarDialogoSeguridad = false
+                                Toast.makeText(
+                                    context,
+                                    "Pregunta de seguridad actualizada.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (guardando) "GUARDANDO..." else "GUARDAR")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { mostrarDialogoSeguridad = false },
                     enabled = !guardando
                 ) {
                     Text("CANCELAR")

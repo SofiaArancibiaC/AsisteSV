@@ -23,6 +23,7 @@ import com.js.smartvolt.asiste.data.repository.AuthRepository
 import com.js.smartvolt.asiste.model.admin.Rol
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
 import com.js.smartvolt.asiste.session.BiometricSessionManager
+import com.js.smartvolt.asiste.session.LoginPreferences
 import com.js.smartvolt.asiste.session.SessionManager
 import com.js.smartvolt.asiste.ui.theme.AsisteSVTheme
 import com.js.smartvolt.asiste.ui.theme.ModoTema
@@ -34,6 +35,8 @@ import com.js.smartvolt.asiste.ui.view.admin.AdminMainView
 import com.js.smartvolt.asiste.viewmodel.LoginEstado
 import com.js.smartvolt.asiste.viewmodel.LoginViewModel
 import com.js.smartvolt.asiste.viewmodel.LoginViewModelFactory
+import com.js.smartvolt.asiste.viewmodel.OlvideClaveViewModel
+import com.js.smartvolt.asiste.viewmodel.OlvideClaveViewModelFactory
 import kotlinx.coroutines.launch
 
 
@@ -53,6 +56,8 @@ class MainActivity : FragmentActivity() {
                 // ---- Navegación: "login" | "olvide" | "inicio" | "admin" ----
                 var pantalla by remember { mutableStateOf("login") }
                 var codigoOperario by remember { mutableStateOf<String?>(null) }
+                var correoPendiente by remember { mutableStateOf("") }
+                var recordarPendiente by remember { mutableStateOf(false) }
 
                 val context = LocalContext.current
                 val actividad = this@MainActivity
@@ -61,11 +66,22 @@ class MainActivity : FragmentActivity() {
                     factory = LoginViewModelFactory(AuthRepository(usuarioDao, context))
                 )
                 val estado by vm.estado.collectAsState()
+                val vmOlvide: OlvideClaveViewModel = viewModel(
+                    factory = OlvideClaveViewModelFactory(usuarioDao)
+                )
+                val estadoOlvide by vmOlvide.estado.collectAsState()
 
                 // Si el login con contraseña fue exitoso -> entrar y ofrecer acceso rápido.
                 LaunchedEffect(estado) {
                     val exito = estado as? LoginEstado.Exito ?: return@LaunchedEffect
                     val codigo = exito.codigo
+
+                    if (recordarPendiente) {
+                        LoginPreferences.guardar(context, correoPendiente)
+                    } else {
+                        LoginPreferences.limpiar(context)
+                    }
+
                     codigoOperario = codigo
                     pantalla = if (SessionManager.rol == Rol.ADMIN) "admin" else "inicio"
 
@@ -122,6 +138,7 @@ class MainActivity : FragmentActivity() {
                 // En inicio/admin cada pantalla gestiona su propia navegación interna.
                 BackHandler(enabled = pantalla == "olvide") {
                     vm.limpiarEstado()
+                    vmOlvide.reset()
                     pantalla = "login"
                 }
 
@@ -132,8 +149,15 @@ class MainActivity : FragmentActivity() {
                                     BiometricSessionManager.admite(context)
 
                         LoginView(
-                            onLogin = { correo, pass -> vm.login(correo, pass) },
-                            onOlvideClave = { pantalla = "olvide" },
+                            onLogin = { correo, pass, recordar ->
+                                correoPendiente = correo.trim().lowercase()
+                                recordarPendiente = recordar
+                                vm.login(correo, pass)
+                            },
+                            onOlvideClave = {
+                                vmOlvide.reset()
+                                pantalla = "olvide"
+                            },
                             cargando = estado is LoginEstado.Cargando,
                             error = (estado as? LoginEstado.Error)?.mensaje,
                             onBiometria = if (puedeDesbloquear) desbloquearConHuella else null
@@ -141,14 +165,20 @@ class MainActivity : FragmentActivity() {
                     }
 
                     "olvide" -> OlvideContrasenaView(
+                        estado = estadoOlvide,
+                        onBuscar = vmOlvide::buscarCuenta,
+                        onRestablecer = { respuesta, nueva, confirmar ->
+                            vmOlvide.restablecer(respuesta, nueva, confirmar)
+                        },
                         onVolver = {
                             vm.limpiarEstado()
+                            vmOlvide.reset()
                             pantalla = "login"
                         }
                     )
 
                     "inicio" -> MainView(
-                        codigoOperario = codigoOperario ?: "OP-014",
+                        codigoOperario = codigoOperario ?: SessionManager.codigo.orEmpty(),
                         onCerrarSesion = cerrarSesion
                     )
 

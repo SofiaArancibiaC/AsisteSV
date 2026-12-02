@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.model.EstadoAsistencia
 import com.js.smartvolt.asiste.model.RecuperarUsuario
 import com.js.smartvolt.asiste.model.admin.Rol
 import com.js.smartvolt.asiste.model.admin.HoraExtra
@@ -39,6 +41,7 @@ import com.js.smartvolt.asiste.model.admin.EstadoHorasExtras
 import com.js.smartvolt.asiste.model.admin.Turno
 import com.js.smartvolt.asiste.model.admin.Usuario
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
+import com.js.smartvolt.asiste.security.LoginAttemptStore
 import com.js.smartvolt.asiste.security.PasswordHasher
 import com.js.smartvolt.asiste.session.BiometricSessionManager
 import com.js.smartvolt.asiste.session.DeviceBindingStore
@@ -57,6 +60,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 
 // ---------------------------------------------------------------
@@ -287,8 +292,10 @@ private fun AccionCard(
 fun AdminPerfilUsuarioView(codigo: String, onBack: () -> Unit, onTurnos: () -> Unit, onHorasExtra: () -> Unit) {
     val context = LocalContext.current
     val dao = DatabaseProvider.getUsuarioDao(context)
+    val scope = rememberCoroutineScope()
     var usuario by remember(codigo) { mutableStateOf<Usuario?>(null) }
     var mostrarResetEquipo by remember { mutableStateOf(false) }
+    var mostrarResetClave by remember { mutableStateOf(false) }
 
     LaunchedEffect(codigo) {
         usuario = dao.getByCodigo(codigo)
@@ -358,6 +365,13 @@ fun AdminPerfilUsuarioView(codigo: String, onBack: () -> Unit, onTurnos: () -> U
         )
         Spacer(Modifier.height(10.dp))
         AccionCard(
+            titulo = "Restablecer contraseña",
+            descripcion = "Asigna una clave temporal si el usuario la olvidó",
+            icono = Icons.Filled.Lock,
+            onClick = { mostrarResetClave = true }
+        )
+        Spacer(Modifier.height(10.dp))
+        AccionCard(
             titulo = "Restablecer dispositivo",
             descripcion = "Libera la cuenta para vincular otro equipo",
             icono = Icons.Filled.Refresh,
@@ -366,7 +380,8 @@ fun AdminPerfilUsuarioView(codigo: String, onBack: () -> Unit, onTurnos: () -> U
 
         Spacer(Modifier.height(Medidas.EspacioM))
         Text(
-            "La contraseña solo puede cambiarla el propio usuario desde Configuración > Seguridad.",
+            "El usuario también puede configurar una pregunta de seguridad desde " +
+                    "Configuración > Seguridad para recuperar su clave sin intervención del administrador.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp)
@@ -404,6 +419,106 @@ fun AdminPerfilUsuarioView(codigo: String, onBack: () -> Unit, onTurnos: () -> U
             },
             dismissButton = {
                 TextButton(onClick = { mostrarResetEquipo = false }) {
+                    Text("CANCELAR")
+                }
+            }
+        )
+    }
+
+    if (mostrarResetClave) {
+        var nueva by remember { mutableStateOf("") }
+        var confirmar by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        var guardando by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { if (!guardando) mostrarResetClave = false },
+            title = { Text("Restablecer contraseña") },
+            text = {
+                Column {
+                    Text(
+                        "Asigna una contraseña temporal para $codigo. " +
+                                "Comunícala por un canal seguro y pide al usuario que la cambie " +
+                                "desde Configuración > Seguridad al iniciar sesión.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Medidas.EspacioM))
+                    OutlinedTextField(
+                        value = nueva,
+                        onValueChange = { nueva = it; error = null },
+                        label = { Text("Nueva contraseña temporal") },
+                        singleLine = true,
+                        enabled = !guardando,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(Medidas.EspacioS))
+                    OutlinedTextField(
+                        value = confirmar,
+                        onValueChange = { confirmar = it; error = null },
+                        label = { Text("Confirmar contraseña") },
+                        singleLine = true,
+                        enabled = !guardando,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    error?.let {
+                        Spacer(Modifier.height(Medidas.EspacioS))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !guardando,
+                    onClick = {
+                        if (nueva.length < 8) {
+                            error = "La contraseña debe tener al menos 8 caracteres."
+                        } else if (nueva != confirmar) {
+                            error = "Las contraseñas no coinciden."
+                        } else {
+                            scope.launch {
+                                guardando = true
+                                val cuenta = dao.getByCodigo(codigo)
+                                if (cuenta == null) {
+                                    error = "No se encontró la cuenta."
+                                    guardando = false
+                                    return@launch
+                                }
+                                val hash = withContext(Dispatchers.Default) {
+                                    PasswordHasher.hash(nueva)
+                                }
+                                dao.actualizarPassword(cuenta.id, hash)
+                                LoginAttemptStore.limpiar(context, cuenta.correo)
+                                if (SessionManager.usuario?.codigo == cuenta.codigo) {
+                                    BiometricSessionManager.limpiar(context)
+                                }
+                                guardando = false
+                                mostrarResetClave = false
+                                Toast.makeText(
+                                    context,
+                                    "Contraseña restablecida para $codigo.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (guardando) "GUARDANDO..." else "RESTABLECER")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { mostrarResetClave = false },
+                    enabled = !guardando
+                ) {
                     Text("CANCELAR")
                 }
             }
@@ -582,15 +697,23 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
         BotonPrincipal("GUARDAR", enabled = formularioValido) {
             if (formularioValido) {
                 val correoNormalizado = correo.trim().lowercase()
-                val codigo = "OP-" + UUID.randomUUID().toString()
-                    .replace("-", "")
-                    .take(6)
-                    .uppercase()
+                val prefijo = when (selectedRol) {
+                    Rol.ADMIN -> "ADMIN"
+                    Rol.CAPATAZ -> "CAP"
+                    Rol.OPERARIO -> "OP"
+                }
                 scope.launch {
                     if (dao.existeCorreo(correoNormalizado) > 0) {
                         errorGuardar = "Ya existe un usuario con ese correo."
                         return@launch
                     }
+                    var codigo: String
+                    do {
+                        codigo = "$prefijo-" + UUID.randomUUID().toString()
+                            .replace("-", "")
+                            .take(6)
+                            .uppercase()
+                    } while (dao.getByCodigo(codigo) != null)
                     val hash = withContext(Dispatchers.Default) { PasswordHasher.hash(clave) }
                     dao.insertar(
                         Usuario(
@@ -626,14 +749,16 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
     var selectedUsuarioCodigo by remember { mutableStateOf(codigo) }
     var dia by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var horario by remember { mutableStateOf("08:00") }
-    var expandHorario by remember { mutableStateOf(false) }
+    var horarioFin by remember { mutableStateOf("14:00") }
     var activo by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showTimePickerFin by remember { mutableStateOf(false) }
 
     val datePickerState = rememberDatePickerState()
     val timePickerState = rememberTimePickerState()
+    val timePickerFinState = rememberTimePickerState()
 
     LaunchedEffect(operarios) {
         if (selectedUsuarioId == 0L && operarios.isNotEmpty()) {
@@ -678,23 +803,32 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
                     )
                 }
                 Box(Modifier.weight(1f)) {
-                    ExposedDropdownMenuBox(expanded = expandHorario, onExpandedChange = { expandHorario = !expandHorario }) {
-                        OutlinedTextField(
-                            value = horario,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("TURNO") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expandHorario) },
-                            shape = MaterialTheme.shapes.medium,
-                            colors = colorsCampo(),
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(expanded = expandHorario, onDismissRequest = { expandHorario = false }) {
-                            DropdownMenuItem(text = { Text("AM 08:00-14:00") }, onClick = { horario = "08:00"; expandHorario = false })
-                            DropdownMenuItem(text = { Text("PM 15:00-21:00") }, onClick = { horario = "15:00"; expandHorario = false })
-                        }
-                    }
+                    CampoSelector(
+                        etiqueta = "INICIO",
+                        valor = horario,
+                        onClick = { showTimePicker = true }
+                    )
                 }
+            }
+
+            Spacer(Modifier.height(Medidas.EspacioS))
+
+            CampoSelector(
+                etiqueta = "TÉRMINO",
+                valor = horarioFin,
+                onClick = { showTimePickerFin = true }
+            )
+
+            val finValido = runCatching {
+                java.time.LocalTime.parse(horarioFin) != java.time.LocalTime.parse(horario)
+            }.getOrDefault(false)
+            if (!finValido) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "La hora de término debe ser distinta a la de inicio.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
 
             Spacer(Modifier.height(Medidas.EspacioM))
@@ -715,15 +849,22 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
 
         Spacer(Modifier.height(Medidas.EspacioL))
 
-        BotonPrincipal("GUARDAR TURNO", enabled = selectedUsuarioId != 0L) {
-            if (selectedUsuarioId != 0L) {
+        val finValido = runCatching {
+            java.time.LocalTime.parse(horarioFin) != java.time.LocalTime.parse(horario)
+        }.getOrDefault(false)
+        BotonPrincipal(
+            "GUARDAR TURNO",
+            enabled = selectedUsuarioId != 0L && finValido
+        ) {
+            if (selectedUsuarioId != 0L && finValido) {
                 scope.launch {
                     turnoDao.upsert(
                         Turno(
                             usuarioId = selectedUsuarioId,
                             dia = java.time.LocalDate.parse(dia),
                             activo = activo,
-                            horario = java.time.LocalTime.parse(horario)
+                            horario = java.time.LocalTime.parse(horario),
+                            horarioFin = java.time.LocalTime.parse(horarioFin)
                         )
                     )
                 }
@@ -759,7 +900,7 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${t.horario}",
+                                text = "${t.horario} – ${t.horarioFin ?: "--:--"}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -813,24 +954,27 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
             text = { TimePicker(state = timePickerState) }
         )
     }
-}
 
-// ---------------------------------------------------------------
-// Placeholders (pendientes de implementar)
-// ---------------------------------------------------------------
-@Composable
-private fun PlaceholderCard(texto: String) {
-    Panel {
-        Text(
-            text = texto,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
+    if (showTimePickerFin) {
+        AlertDialog(
+            onDismissRequest = { showTimePickerFin = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    horarioFin = "%02d:%02d".format(timePickerFinState.hour, timePickerFinState.minute)
+                    showTimePickerFin = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePickerFin = false }) { Text("Cancelar") }
+            },
+            text = { TimePicker(state = timePickerFinState) }
         )
     }
 }
 
+// ---------------------------------------------------------------
+// Horas extra
+// ---------------------------------------------------------------
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminHorasExtraView(codigo: String, onBack: () -> Unit) {
@@ -1085,15 +1229,227 @@ fun AdminHorasExtraView(codigo: String, onBack: () -> Unit) {
     }
 }
 
+private val FORMATO_FECHA_DETALLE =
+    DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.forLanguageTag("es-CL"))
+
+private fun etiquetaAsistencia(estado: EstadoAsistencia): String = when (estado) {
+    EstadoAsistencia.CUMPLIDA -> "Cumplida"
+    EstadoAsistencia.ATRASADA -> "Atrasada"
+    EstadoAsistencia.FALTA -> "Falta"
+    EstadoAsistencia.EN_REVISION -> "En revisión"
+    EstadoAsistencia.RECHAZADA -> "Rechazada"
+}
+
+@Composable
+private fun colorAsistencia(estado: EstadoAsistencia): Color = when (estado) {
+    EstadoAsistencia.CUMPLIDA -> MaterialTheme.estados.cumplida
+    EstadoAsistencia.ATRASADA -> MaterialTheme.estados.atrasada
+    EstadoAsistencia.FALTA -> MaterialTheme.estados.falta
+    EstadoAsistencia.EN_REVISION -> MaterialTheme.estados.enRevision
+    EstadoAsistencia.RECHAZADA -> MaterialTheme.estados.rechazada
+}
+
+@Composable
+private fun ResumenAsistencia(
+    etiqueta: String,
+    valor: Int,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Panel(modifier = modifier) {
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = valor.toString(),
+                style = MaterialTheme.typography.headlineSmall,
+                color = color
+            )
+            Text(
+                text = etiqueta,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
 @Composable
 fun AdminDetalleOperarioView(codigo: String, onBack: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = Medidas.PaddingPantalla, vertical = Medidas.EspacioM)
+    val context = LocalContext.current
+    val usuarioDao = remember { DatabaseProvider.getUsuarioDao(context) }
+    val asistenciaDao = remember { DatabaseProvider.getAsistenciaDao(context) }
+    val faenaDao = remember { DatabaseProvider.getFaenaDao(context) }
+
+    var usuario by remember(codigo) { mutableStateOf<Usuario?>(null) }
+    var nombreFaena by remember(codigo) { mutableStateOf("") }
+    var cargando by remember(codigo) { mutableStateOf(true) }
+
+    LaunchedEffect(codigo) {
+        val encontrado = usuarioDao.getByCodigo(codigo)
+        usuario = encontrado
+        nombreFaena = encontrado?.let { faenaDao.getByIdOnce(it.faenaId)?.nombre }.orEmpty()
+        cargando = false
+    }
+
+    val asistencias by remember(usuario?.id) {
+        usuario?.let { asistenciaDao.getAllByUsuario(it.id) } ?: flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+
+    val cumplidas = asistencias.count { it.estado == EstadoAsistencia.CUMPLIDA }
+    val atrasadas = asistencias.count { it.estado == EstadoAsistencia.ATRASADA }
+    val faltas = asistencias.count { it.estado == EstadoAsistencia.FALTA }
+    val conRevision = asistencias.count {
+        it.estado == EstadoAsistencia.EN_REVISION || it.estado == EstadoAsistencia.RECHAZADA
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            horizontal = Medidas.PaddingPantalla,
+            vertical = Medidas.EspacioM
+        ),
+        verticalArrangement = Arrangement.spacedBy(Medidas.EspacioM)
     ) {
-        AdminHeader("DETALLE OPERARIO", codigo, onBack)
-        Spacer(Modifier.height(Medidas.EspacioL))
-        PlaceholderCard("Día a día (placeholder)")
+        item {
+            AdminHeader("DETALLE OPERARIO", codigo, onBack)
+        }
+
+        if (cargando) {
+            item {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(Medidas.EspacioL),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (usuario == null) {
+            item {
+                Panel {
+                    Text(
+                        text = "No existe un operario con el código $codigo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            val u = usuario!!
+            item {
+                Panel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(u.nombre.ifBlank { codigo }, Medidas.AvatarL)
+                        Spacer(Modifier.width(Medidas.EspacioM))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = u.nombre.ifBlank { codigo },
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${u.codigo} · ${u.correo}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${u.rol.name} · ${nombreFaena.ifBlank { "Sin faena asignada" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        BadgeEstado(
+                            if (u.activo) "Activo" else "Inactivo",
+                            if (u.activo) MaterialTheme.estados.cumplida else MaterialTheme.estados.falta
+                        )
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Medidas.EspacioS)
+                ) {
+                    ResumenAsistencia(
+                        "CUMPLIDAS",
+                        cumplidas,
+                        MaterialTheme.estados.cumplida,
+                        Modifier.weight(1f)
+                    )
+                    ResumenAsistencia(
+                        "ATRASADAS",
+                        atrasadas,
+                        MaterialTheme.estados.atrasada,
+                        Modifier.weight(1f)
+                    )
+                    ResumenAsistencia(
+                        "FALTAS",
+                        faltas,
+                        MaterialTheme.estados.falta,
+                        Modifier.weight(1f)
+                    )
+                    ResumenAsistencia(
+                        "REVISIÓN",
+                        conRevision,
+                        MaterialTheme.estados.enRevision,
+                        Modifier.weight(1f)
+                    )
+                }
+            }
+
+            item {
+                Text(
+                    text = "DÍA A DÍA",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (asistencias.isEmpty()) {
+                item {
+                    Panel {
+                        Text(
+                            text = "Este operario aún no tiene marcas registradas.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                items(asistencias, key = { it.id }) { asistencia ->
+                    val color = colorAsistencia(asistencia.estado)
+                    Panel {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = asistencia.fecha.format(FORMATO_FECHA_DETALLE)
+                                        .replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Entrada ${asistencia.registro ?: "--:--"} · " +
+                                            "Salida ${asistencia.registroSalida ?: asistencia.finTurno ?: "--:--"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Turno ${asistencia.inicioTurno} – " +
+                                            "${asistencia.finTurno ?: "--:--"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            BadgeEstado(etiquetaAsistencia(asistencia.estado), color)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

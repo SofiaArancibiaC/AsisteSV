@@ -24,6 +24,7 @@ data class Turno(
     val usuarioId: Long,
     val dia: LocalDate,
     val activo: Boolean,
-    val horario: LocalTime
+    val horario: LocalTime,
+    val horarioFin: LocalTime? = null
 
 )

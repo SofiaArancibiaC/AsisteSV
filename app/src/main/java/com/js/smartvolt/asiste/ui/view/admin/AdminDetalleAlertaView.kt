@@ -67,7 +67,11 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val alertaDao = DatabaseProvider.getAlertaDao(context)
     val asistenciaDao = DatabaseProvider.getAsistenciaDao(context)
+    val faenaDao = DatabaseProvider.getFaenaDao(context)
+    val usuarioDao = DatabaseProvider.getUsuarioDao(context)
     val alertas by alertaDao.getAll().collectAsState(initial = emptyList())
+    val faenas by faenaDao.getAll().collectAsState(initial = emptyList())
+    val usuarios by usuarioDao.getAll().collectAsState(initial = emptyList())
     val alerta = alertas.firstOrNull { it.id.toString() == id }
 
     var nota by remember { mutableStateOf("") }
@@ -96,8 +100,10 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
         val colorEstado = MaterialTheme.estados.deAlerta(alerta.estado)
         val resuelta = alerta.esValidada() || alerta.esRechazada()
         val alertasOperario = alertas.count { it.codigoOperario == alerta.codigoOperario }
+        val operario = usuarios.firstOrNull { it.codigo == alerta.codigoOperario }
+        val nombreFaena = faenas.firstOrNull { it.id == alerta.faenaId }?.nombre
 
-        AdminHeader("DETALLE DE ALERTA", alerta.codigoOperario.toString(), onBack)
+        AdminHeader("DETALLE DE ALERTA", operario?.nombre ?: alerta.codigoOperario.toString(), onBack)
 
         Spacer(Modifier.height(Medidas.EspacioL))
 
@@ -139,12 +145,13 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
 
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = alerta.codigoOperario.toString(),
+                            text = operario?.nombre?.ifBlank { alerta.codigoOperario }
+                                ?: alerta.codigoOperario.toString(),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${alerta.tipoMarca} · ${alerta.hora}",
+                            text = "${alerta.codigoOperario} · ${alerta.tipoMarca} · ${alerta.hora}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -178,9 +185,11 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
             DivisorSuave()
             FilaDato("Tipo de marca", alerta.tipoMarca.toString())
             DivisorSuave()
-            FilaDato("Hora", alerta.hora.toString())
+            FilaDato("Operario", operario?.nombre ?: "No disponible")
             DivisorSuave()
-            FilaDato("Faena ID", alerta.faenaId.toString())
+            FilaDato("Faena", nombreFaena ?: "No disponible")
+            DivisorSuave()
+            FilaDato("Hora", alerta.hora.toString())
         }
 
         Spacer(Modifier.height(Medidas.EspacioM))

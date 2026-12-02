@@ -8,6 +8,7 @@ import androidx.room.PrimaryKey
 data class Faena(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val nombre: String,
+    @ColumnInfo(defaultValue = "''") val frente: String = "",
     val presentes: Int = 0,
     val total: Int = 0,
     val latitud: Double = 0.0,

@@ -62,8 +62,9 @@ fun InicioView(
     codigoOperario: String,
     nombreFaena: String,
     fecha: LocalDate,
-    inicioTurno: LocalTime,
-    finTurno: LocalTime,
+    inicioTurno: LocalTime?,
+    finTurno: LocalTime?,
+    turnoAsignado: Boolean = true,
     frente: String,
     validacion: ValidacionPresencia,
     sinConexion: Boolean,
@@ -190,12 +191,12 @@ fun InicioView(
             ) {
                 BotonMarca(
                     titulo = "ENTRADA",
-                    detalle = if (entradaHecha) {
-                        "Registrada ${horaEntrada ?: ""}".trim()
-                    } else {
-                        "Marcar ingreso"
+                    detalle = when {
+                        !turnoAsignado -> "Sin turno asignado"
+                        entradaHecha -> "Registrada ${horaEntrada ?: ""}".trim()
+                        else -> "Marcar ingreso"
                     },
-                    habilitado = !entradaHecha && !salidaHecha,
+                    habilitado = turnoAsignado && !entradaHecha && !salidaHecha,
                     cargando = accionCargando == "entrada" && cargando,
                     destacado = !entradaHecha,
                     onClick = {
@@ -305,8 +306,8 @@ private fun BotonMarca(
 @Composable
 private fun TarjetaTurno(
     fecha: LocalDate,
-    inicio: LocalTime,
-    fin: LocalTime,
+    inicio: LocalTime?,
+    fin: LocalTime?,
     frente: String
 ) {
     val cs = MaterialTheme.colorScheme
@@ -327,7 +328,11 @@ private fun TarjetaTurno(
                 color = cs.onSurfaceVariant
             )
             Text(
-                text = "${inicio.format(hora)} – ${fin.format(hora)}",
+                text = if (inicio == null) {
+                    "SIN TURNO ASIGNADO"
+                } else {
+                    "${inicio.format(hora)} – ${fin?.format(hora) ?: "--:--"}"
+                },
                 style = MaterialTheme.typography.headlineMedium,
                 color = cs.onSurface
             )

@@ -18,14 +18,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.model.EstadoAsistencia
+import com.js.smartvolt.asiste.model.admin.Rol
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
+import com.js.smartvolt.asiste.session.SessionManager
 import com.js.smartvolt.asiste.viewmodel.FaenaViewModel
 import com.js.smartvolt.asiste.viewmodel.FaenaViewModelFactory
 import com.js.smartvolt.asiste.viewmodel.UsuarioViewModelFactory
-import kotlinx.coroutines.launch
 import java.time.Instant
 
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,23 +50,49 @@ fun AdminPanelView(
     val vm: com.js.smartvolt.asiste.viewmodel.UsuarioViewModel = viewModel(factory = UsuarioViewModelFactory(usuarioDao))
     val usuarios by vm.usuarios.collectAsState()
     val asistencias by asistenciaDao.getAll().collectAsState(initial = emptyList())
-    val usuariosConFaena by usuarioDao.getUsuariosConFaena().collectAsState(initial = emptyList())
     val alertaDao = DatabaseProvider.getAlertaDao(context)
     val alertas by alertaDao.getAll().collectAsState(initial = emptyList())
     val pendientes = alertas.filter {
         !it.estado.equals("VALIDADA", ignoreCase = true) &&
                 !it.estado.equals("RECHAZADA", ignoreCase = true)
     }
-    val scope = rememberCoroutineScope()
 
     var dia by remember { mutableStateOf(LocalDate.now()) }
-    var faena by remember { mutableStateOf("Todas las faenas") }
+    var faenaSeleccionadaId by remember { mutableStateOf<Long?>(null) }
     var mostrarSelector by remember { mutableStateOf(false) }
+    var mostrarFaenas by remember { mutableStateOf(false) }
 
     val formato = remember {
         DateTimeFormatter.ofPattern("EEEE d 'de' MMMM yyyy", Locale.forLanguageTag("es-CL"))
     }
     val textoDia = dia.format(formato).replaceFirstChar { it.uppercase() }
+
+    val usuariosFiltrados = if (faenaSeleccionadaId == null) {
+        usuarios
+    } else {
+        usuarios.filter { it.faenaId == faenaSeleccionadaId }
+    }
+    val idsUsuariosFiltrados = usuariosFiltrados.map { it.id }.toSet()
+    val asistenciasDelDia = asistencias.filter { a ->
+        a.fecha == dia && (
+            faenaSeleccionadaId == null ||
+                (a.usuarioId != null && a.usuarioId in idsUsuariosFiltrados)
+            )
+    }
+    val operariosFiltrados = usuariosFiltrados.filter { it.rol == Rol.OPERARIO && it.activo }
+    val idsPresentes = asistenciasDelDia
+        .filter {
+            it.estado == EstadoAsistencia.CUMPLIDA ||
+                it.estado == EstadoAsistencia.ATRASADA ||
+                it.estado == EstadoAsistencia.EN_REVISION
+        }
+        .mapNotNull { it.usuarioId }
+        .toSet()
+    val ausentes = operariosFiltrados.count { it.id !in idsPresentes }
+    val nombreFaena = faenas.firstOrNull { it.id == faenaSeleccionadaId }?.nombre
+        ?: "Todas las faenas"
+    val codigoAdmin = SessionManager.codigo ?: "ADMIN"
+    val actualizado = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
 
     if (mostrarSelector) {
         // El DatePicker trabaja con milisegundos en UTC
@@ -96,7 +125,7 @@ fun AdminPanelView(
         }
     }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
-        AdminHeader("PANEL ADMINISTRADOR", "ADM-001 · Actualizado 08:15")
+        AdminHeader("PANEL ADMINISTRADOR", "$codigoAdmin · Actualizado $actualizado")
 
         Row(
             Modifier.fillMaxWidth(),
@@ -120,18 +149,44 @@ fun AdminPanelView(
         }
 
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Faena: ", style = MaterialTheme.typography.bodyMedium)
-            Text("$faena (${faenas.size} faenas)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        Box {
+            TextButton(onClick = { mostrarFaenas = true }) {
+                Text(
+                    "Faena: $nombreFaena (${faenas.size})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            DropdownMenu(
+                expanded = mostrarFaenas,
+                onDismissRequest = { mostrarFaenas = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Todas las faenas") },
+                    onClick = {
+                        faenaSeleccionadaId = null
+                        mostrarFaenas = false
+                    }
+                )
+                faenas.forEach { f ->
+                    DropdownMenuItem(
+                        text = { Text(f.nombre) },
+                        onClick = {
+                            faenaSeleccionadaId = f.id
+                            mostrarFaenas = false
+                        }
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KpiCard("${asistencias.size}", "ASISTENCIAS", Modifier.weight(1f)) { }
-            KpiCard("${usuarios.size}", "USUARIOS", Modifier.weight(1f)) { }
+            KpiCard("${asistenciasDelDia.size}", "ASISTENCIAS", Modifier.weight(1f)) { }
+            KpiCard("${usuariosFiltrados.size}", "USUARIOS", Modifier.weight(1f)) { }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KpiCard("0", "AUSENTES", Modifier.weight(1f)) { onOpenUsuarios() }
+            KpiCard("$ausentes", "AUSENTES", Modifier.weight(1f)) { onOpenUsuarios() }
             KpiCard("${pendientes.size}", "ALERTAS", Modifier.weight(1f)) { onOpenAlertas() }
         }
 
@@ -210,35 +265,17 @@ fun AdminPanelView(
             Text("No hay faenas registradas")
         } else {
             faenas.forEach { f ->
-                FaenaRow(f.nombre, "0/0"  , 0f)
+                val usuariosFaena = usuarios.filter {
+                    it.faenaId == f.id && it.rol == Rol.OPERARIO && it.activo
+                }
+                val idsFaena = usuariosFaena.map { it.id }.toSet()
+                val presentes = idsPresentes.count { it in idsFaena }
+                val total = usuariosFaena.size
+                val pct = if (total == 0) 0f else presentes.toFloat() / total
+                FaenaRow(f.nombre, "$presentes/$total", pct)
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        CommonButton(text = "SIMULAR MARCAS", onClick = {
-            scope.launch {
-                usuariosConFaena.forEach { uf ->
-                    asistenciaDao.upsert(
-                        com.js.smartvolt.asiste.model.Asistencia(
-                            fecha = dia,
-                            estado = com.js.smartvolt.asiste.model.EstadoAsistencia.CUMPLIDA,
-                            inicioTurno = java.time.LocalTime.of(8, 0),
-                            finTurno = java.time.LocalTime.of(14, 0),
-                            registro = java.time.LocalTime.of(8, 5),
-                            usuarioId = uf.usuario.id
-                        )
-                    )
-                }
-            }
-        }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        CommonButton(text = "LIMPIAR MARCAS SIMULADAS", onClick = {
-            scope.launch {
-                asistencias.filter { it.fecha == dia && it.registro == java.time.LocalTime.of(8, 5) }.forEach { a ->
-                    asistenciaDao.delete(a.id)
-                }
-            }
-        }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         CommonButton(text = "VER REPORTE DE HORAS", onClick = onOpenReporte, modifier = Modifier.fillMaxWidth())
     }

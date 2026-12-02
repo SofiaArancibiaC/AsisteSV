@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model.admin
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -28,5 +29,9 @@ data class Usuario(
     val codigo: String,
     val rol: Rol,
     val faenaId: Long,
-    val activo: Boolean = true
+    val activo: Boolean = true,
+    @ColumnInfo(defaultValue = "''")
+    val preguntaSeguridad: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val respuestaSeguridadHash: String = ""
 )

@@ -94,8 +94,8 @@ fun InicioRoute(
     faena: Faena,
     codigoOperario: String,
     fecha: LocalDate,
-    inicioTurno: LocalTime,
-    finTurno: LocalTime,
+    inicioTurno: LocalTime?,
+    finTurno: LocalTime?,
     frente: String,
     sinConexion: Boolean,
     onResultado: (ResultadoMarca) -> Unit,
@@ -203,6 +203,7 @@ fun InicioRoute(
         fecha = fecha,
         inicioTurno = inicioTurno,
         finTurno = finTurno,
+        turnoAsignado = inicioTurno != null,
         frente = frente,
         validacion = ValidacionPresencia(
             gpsDentroFaena = presencia.dentroFaena,
@@ -224,7 +225,7 @@ fun InicioRoute(
             when {
                 !permisoConcedido -> pedirPermiso()
                 faena.requiereBaliza && !permisoBalizaConcedido -> pedirPermiso()
-                entradaHecha || salidaHecha -> Unit
+                inicioTurno == null || entradaHecha || salidaHecha -> Unit
                 else -> viewModel.marcarEntrada(
                     faena, fecha, inicioTurno, finTurno, sinConexion, codigoOperario
                 )

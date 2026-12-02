@@ -128,9 +128,9 @@ class AsistenciaViewModel(
         faena: Faena,
         fecha: LocalDate,
         inicioTurno: LocalTime,
-        finTurno: LocalTime,
+        finTurno: LocalTime?,
         sinConexion: Boolean = false,
-        codigoOperario: String = "OP-014"
+        codigoOperario: String
     ) {
         if (marcando) return
         marcando = true
@@ -344,7 +344,7 @@ class AsistenciaViewModel(
         usuarioId: Long,
         fecha: LocalDate,
         inicioTurno: LocalTime,
-        finTurno: LocalTime,
+        finTurno: LocalTime?,
         registro: LocalTime,
         lat: Double,
         lng: Double,
@@ -379,7 +379,7 @@ class AsistenciaViewModel(
         fecha: LocalDate,
         estado: EstadoAsistencia,
         inicioTurno: LocalTime,
-        finTurno: LocalTime,
+        finTurno: LocalTime?,
         registro: LocalTime,
         lat: Double,
         lng: Double

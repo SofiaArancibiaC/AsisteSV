@@ -30,8 +30,11 @@ class AsisteApp : Application() {
         // Preferencia de tema (claro / oscuro / sistema)
         ThemeManager.init(this)
 
-        // Seed de usuarios demo
+        // Datos demo solo en compilaciones debug. En release la app arranca vacía
+        // y los datos reales se crean desde el panel de administración/backend.
+        val esDebug = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         scope.launch {
+            if (!esDebug) return@launch
             val dao = DatabaseProvider.getUsuarioDao(this@AsisteApp)
             try {
                 val faenaDao = DatabaseProvider.getFaenaDao(this@AsisteApp)
@@ -39,8 +42,7 @@ class AsisteApp : Application() {
                     faenaDao.upsert(
                         com.js.smartvolt.asiste.model.admin.Faena(
                             nombre = "Ruta 5 Norte",
-                            presentes = 42,
-                            total = 48,
+                            frente = "Frente Norte",
                             latitud = -33.4489,
                             longitud = -70.6693,
                             radioMetros = 100.0,
@@ -53,8 +55,7 @@ class AsisteApp : Application() {
                     faenaDao.upsert(
                         com.js.smartvolt.asiste.model.admin.Faena(
                             nombre = "Puente Maipo",
-                            presentes = 36,
-                            total = 40,
+                            frente = "Frente Puente",
                             latitud = -33.6000,
                             longitud = -70.5500,
                             radioMetros = 150.0
@@ -63,8 +64,7 @@ class AsisteApp : Application() {
                     faenaDao.upsert(
                         com.js.smartvolt.asiste.model.admin.Faena(
                             nombre = "Planta Industrial",
-                            presentes = 50,
-                            total = 55,
+                            frente = "Frente Planta",
                             latitud = -33.5000,
                             longitud = -70.7000,
                             radioMetros = 200.0
@@ -88,11 +88,8 @@ class AsisteApp : Application() {
                         )
                     }
                 }
-                // Las cuentas demo solo existen en compilaciones debug.
-                // En release no se crean credenciales conocidas.
-                val esDebug = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                if (esDebug) {
-                    if (dao.existeCorreo("tecnico@serviciosvolt.cl") == 0) {
+                // Cuentas demo (solo debug).
+                if (dao.existeCorreo("tecnico@serviciosvolt.cl") == 0) {
                         dao.insertar(com.js.smartvolt.asiste.model.admin.Usuario(
                             correo = "tecnico@serviciosvolt.cl",
                             nombre = "Tecnico Demo",
@@ -100,7 +97,9 @@ class AsisteApp : Application() {
                             codigo = "OP-014",
                             rol = com.js.smartvolt.asiste.model.admin.Rol.OPERARIO,
                             faenaId = 1L,
-                            activo = true
+                            activo = true,
+                            preguntaSeguridad = "¿Cuál es el nombre de tu primera mascota?",
+                            respuestaSeguridadHash = PasswordHasher.hash("asiste")
                         ))
                     }
                     if (dao.existeCorreo("admin@serviciosvolt.cl") == 0) {
@@ -111,10 +110,33 @@ class AsisteApp : Application() {
                             codigo = "ADMIN-001",
                             rol = com.js.smartvolt.asiste.model.admin.Rol.ADMIN,
                             faenaId = 1L,
-                            activo = true
+                            activo = true,
+                            preguntaSeguridad = "¿En qué ciudad naciste?",
+                            respuestaSeguridadHash = PasswordHasher.hash("santiago")
                         ))
                     }
-                }
+
+                    // Completa la recuperación de cuentas demo creadas antes de esta versión.
+                    dao.getByCorreo("tecnico@serviciosvolt.cl")?.let { demo ->
+                        if (demo.preguntaSeguridad.isBlank() || demo.respuestaSeguridadHash.isBlank()) {
+                            dao.insertar(
+                                demo.copy(
+                                    preguntaSeguridad = "¿Cuál es el nombre de tu primera mascota?",
+                                    respuestaSeguridadHash = PasswordHasher.hash("asiste")
+                                )
+                            )
+                        }
+                    }
+                    dao.getByCorreo("admin@serviciosvolt.cl")?.let { demo ->
+                        if (demo.preguntaSeguridad.isBlank() || demo.respuestaSeguridadHash.isBlank()) {
+                            dao.insertar(
+                                demo.copy(
+                                    preguntaSeguridad = "¿En qué ciudad naciste?",
+                                    respuestaSeguridadHash = PasswordHasher.hash("santiago")
+                                )
+                            )
+                        }
+                    }
             } catch (_: Exception) { }
         }
     }

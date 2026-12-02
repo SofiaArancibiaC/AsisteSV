@@ -20,9 +20,10 @@ import com.js.smartvolt.asiste.model.data.local.UbicacionProvider
 import com.js.smartvolt.asiste.viewmodel.AsistenciaViewModel
 import com.js.smartvolt.asiste.viewmodel.AsistenciaViewModelFactory
 import java.time.LocalDate
+import java.time.LocalTime
 
 @Composable
-fun MainView(codigoOperario: String = "OP-014", onCerrarSesion: () -> Unit = {}) {
+fun MainView(codigoOperario: String, onCerrarSesion: () -> Unit) {
     val context = LocalContext.current
     val dao = remember { DatabaseProvider.getAsistenciaDao(context) }
     val ubicacion = remember { UbicacionProvider(context) }
@@ -39,8 +40,8 @@ fun MainView(codigoOperario: String = "OP-014", onCerrarSesion: () -> Unit = {})
 
     var selectedTab by remember { mutableStateOf(0) }
     var resultadoMarca by remember { mutableStateOf<ResultadoMarca?>(null) }
-    var inicioTurno by remember { mutableStateOf(java.time.LocalTime.of(8,0)) }
-    var finTurno by remember { mutableStateOf(java.time.LocalTime.of(14,0)) }
+    var inicioTurno by remember { mutableStateOf<LocalTime?>(null) }
+    var finTurno by remember { mutableStateOf<LocalTime?>(null) }
     var vistaExtra by remember { mutableStateOf<String?>(null) }
     var faena by remember { mutableStateOf<Faena?>(null) }
     var usuarioId by remember { mutableStateOf<Long?>(null) }
@@ -57,6 +58,25 @@ fun MainView(codigoOperario: String = "OP-014", onCerrarSesion: () -> Unit = {})
         }
     }
 
+    if (codigoOperario.isBlank()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Sesión no válida", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Vuelve a iniciar sesión para continuar.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onCerrarSesion) { Text("VOLVER AL LOGIN") }
+        }
+        return
+    }
+
     LaunchedEffect(codigoOperario) {
         val u = usuarioDao.getByCodigo(codigoOperario)
         if (u != null) {
@@ -64,12 +84,10 @@ fun MainView(codigoOperario: String = "OP-014", onCerrarSesion: () -> Unit = {})
             vm.configurarUsuario(u.id)
             faena = u.faenaId?.let { faenaDao.getByIdOnce(it) }
             val turnos = turnoDao.getByUsuario(u.id).first()
-            val hoy = java.time.LocalDate.now()
+            val hoy = LocalDate.now()
             val t = turnos.firstOrNull { it.dia == hoy && it.activo }
-            if (t != null) {
-                inicioTurno = t.horario
-                finTurno = t.horario.plusHours(6)
-            }
+            inicioTurno = t?.horario
+            finTurno = t?.horarioFin
         } else {
             usuarioId = null
             vm.configurarUsuario(null)
@@ -149,7 +167,7 @@ fun MainView(codigoOperario: String = "OP-014", onCerrarSesion: () -> Unit = {})
                     fecha = LocalDate.now(),
                     inicioTurno = inicioTurno,
                     finTurno = finTurno,
-                    frente = "Frente 2",
+                    frente = faenaActual.frente.ifBlank { faenaActual.nombre },
                     sinConexion = false,
                     onResultado = { resultadoMarca = it },
                     onVerCalendario = { selectedTab = 1 },

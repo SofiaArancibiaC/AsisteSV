@@ -22,6 +22,9 @@ interface UsuarioDAO {
     @Query("UPDATE usuario SET passwordHash = :hash WHERE id = :id")
     suspend fun actualizarPassword(id: Long, hash: String)
 
+    @Query("UPDATE usuario SET preguntaSeguridad = :pregunta, respuestaSeguridadHash = :respuestaHash WHERE id = :id")
+    suspend fun actualizarRecuperacion(id: Long, pregunta: String, respuestaHash: String)
+
     @Query("SELECT * FROM usuario")
     fun getAll(): Flow<List<Usuario>>
 
