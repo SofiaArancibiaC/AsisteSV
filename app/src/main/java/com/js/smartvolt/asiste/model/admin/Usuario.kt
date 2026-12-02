@@ -19,7 +19,11 @@ enum class Rol { OPERARIO, CAPATAZ, ADMIN }
             onUpdate = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["faenaId"])]
+    indices = [
+        Index(value = ["faenaId"]),
+        Index(value = ["correo"], unique = true),
+        Index(value = ["codigo"], unique = true)
+    ]
 )
 data class Usuario(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

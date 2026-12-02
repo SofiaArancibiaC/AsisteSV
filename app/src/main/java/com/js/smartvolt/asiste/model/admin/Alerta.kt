@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.js.smartvolt.asiste.model.Asistencia
 import java.time.LocalTime
 
 
@@ -17,9 +18,20 @@ enum class TipoMarca { ENTRADA, SALIDA}
             parentColumns = ["id"],
             childColumns = ["faenaId"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = Asistencia::class,
+            parentColumns = ["id"],
+            childColumns = ["asistenciaId"],
+            onDelete = ForeignKey.SET_NULL,
+            onUpdate = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["faenaId"])]
+    indices = [
+        Index(value = ["faenaId"]),
+        Index(value = ["estado"]),
+        Index(value = ["asistenciaId"])
+    ]
 )
 data class Alerta(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
