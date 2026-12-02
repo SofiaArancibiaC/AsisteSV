@@ -43,7 +43,4 @@ public class Turno {
 
     @Column(name = "horario", nullable = false)
     private LocalTime horario;
-
-    @Column(name = "horario_fin")
-    private LocalTime horarioFin;
 }

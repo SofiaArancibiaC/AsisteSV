@@ -17,10 +17,7 @@ import java.time.LocalTime
                 onDelete = ForeignKey.CASCADE
             )
         ],
-    indices = [
-        Index(value = ["usuarioId"]),
-        Index(value = ["usuarioId", "dia"], unique = true)
-    ]
+    indices = [Index(value = ["usuarioId"])]
 )
 data class Turno(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

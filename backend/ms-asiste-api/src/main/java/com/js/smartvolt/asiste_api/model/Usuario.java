@@ -53,10 +53,4 @@ public class Usuario {
 
     @Column(name = "activo", nullable = false)
     private Boolean activo = Boolean.TRUE;
-
-    @Column(name = "pregunta_seguridad", nullable = false, length = 255)
-    private String preguntaSeguridad = "";
-
-    @Column(name = "respuesta_seguridad_hash", nullable = false, length = 255)
-    private String respuestaSeguridadHash = "";
 }

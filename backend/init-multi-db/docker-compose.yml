@@ -1,0 +1,39 @@
+# ============================================================================
+# AsisteSV - PostgreSQL para el backend
+# ----------------------------------------------------------------------------
+# Uso (desde esta carpeta):
+#   docker compose up -d
+#
+# Conexion (coincide con ms-asiste-api/src/main/resources/application.yml):
+#   host:     localhost
+#   puerto:   5433
+#   base:     asiste-api
+#   usuario:  postgres
+#   password: 123
+#
+# Los scripts .sql de esta carpeta se ejecutan automaticamente la primera vez
+# que se crea el volumen de datos (docker-entrypoint-initdb.d).
+# ============================================================================
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: asiste-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "123"
+      POSTGRES_DB: postgres
+      TZ: America/Santiago
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
