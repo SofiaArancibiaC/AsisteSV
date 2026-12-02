@@ -51,4 +51,8 @@ public class Alerta {
 
     @Column(name = "estado", nullable = false, length = 20)
     private String estado;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "asistencia_id")
+    private Asistencia asistencia;
 }

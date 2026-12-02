@@ -29,6 +29,9 @@ public class Faena {
     @Column(name = "nombre", nullable = false, length = 150, unique = true)
     private String nombre;
 
+    @Column(name = "frente", nullable = false, length = 150)
+    private String frente = "";
+
     @Column(name = "presentes", nullable = false)
     private Integer presentes = 0;
 
@@ -43,4 +46,16 @@ public class Faena {
 
     @Column(name = "radio_metros", nullable = false)
     private Double radioMetros = 100.0;
+
+    @Column(name = "baliza_uuid", nullable = false, length = 100)
+    private String balizaUuid = "";
+
+    @Column(name = "baliza_major")
+    private Integer balizaMajor;
+
+    @Column(name = "baliza_minor")
+    private Integer balizaMinor;
+
+    @Column(name = "baliza_rssi_min", nullable = false)
+    private Integer balizaRssiMin = -75;
 }

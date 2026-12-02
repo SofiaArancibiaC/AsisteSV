@@ -102,6 +102,19 @@ class AsisteApp : Application() {
                             respuestaSeguridadHash = PasswordHasher.hash("asiste")
                         ))
                     }
+                    if (dao.existeCorreo("capataz@serviciosvolt.cl") == 0) {
+                        dao.insertar(com.js.smartvolt.asiste.model.admin.Usuario(
+                            correo = "capataz@serviciosvolt.cl",
+                            nombre = "Capataz Demo",
+                            passwordHash = PasswordHasher.hash("capataz123"),
+                            codigo = "CAP-001",
+                            rol = com.js.smartvolt.asiste.model.admin.Rol.CAPATAZ,
+                            faenaId = 1L,
+                            activo = true,
+                            preguntaSeguridad = "¿Cuál es el nombre de tu primera mascota?",
+                            respuestaSeguridadHash = PasswordHasher.hash("asiste")
+                        ))
+                    }
                     if (dao.existeCorreo("admin@serviciosvolt.cl") == 0) {
                         dao.insertar(com.js.smartvolt.asiste.model.admin.Usuario(
                             correo = "admin@serviciosvolt.cl",
@@ -118,6 +131,16 @@ class AsisteApp : Application() {
 
                     // Completa la recuperación de cuentas demo creadas antes de esta versión.
                     dao.getByCorreo("tecnico@serviciosvolt.cl")?.let { demo ->
+                        if (demo.preguntaSeguridad.isBlank() || demo.respuestaSeguridadHash.isBlank()) {
+                            dao.insertar(
+                                demo.copy(
+                                    preguntaSeguridad = "¿Cuál es el nombre de tu primera mascota?",
+                                    respuestaSeguridadHash = PasswordHasher.hash("asiste")
+                                )
+                            )
+                        }
+                    }
+                    dao.getByCorreo("capataz@serviciosvolt.cl")?.let { demo ->
                         if (demo.preguntaSeguridad.isBlank() || demo.respuestaSeguridadHash.isBlank()) {
                             dao.insertar(
                                 demo.copy(

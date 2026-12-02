@@ -2,9 +2,13 @@ package com.js.smartvolt.asiste.model.admin
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "faena")
+@Entity(
+    tableName = "faena",
+    indices = [Index(value = ["nombre"], unique = true)]
+)
 data class Faena(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val nombre: String,
