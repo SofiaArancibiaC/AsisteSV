@@ -17,7 +17,11 @@ enum class EstadoHorasExtras{ PENDIENTE, APROBADO, RECHAZADO }
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["usuarioId"])]
+    indices = [
+        Index(value = ["usuarioId"]),
+        Index(value = ["estado"]),
+        Index(value = ["fecha"])
+    ]
 )
 data class HoraExtra(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

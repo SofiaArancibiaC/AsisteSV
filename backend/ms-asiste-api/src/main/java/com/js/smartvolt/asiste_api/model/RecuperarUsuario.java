@@ -11,9 +11,6 @@ import lombok.Setter;
 /**
  * Datos de apoyo para la recuperacion de contrasena.
  * Tabla: recupera_usuario.
- *
- * Nota: existe como modelo en la app Android, pero no esta registrada en
- * AppDatabase. Se mantiene aqui para uso del backend.
  */
 @Entity
 @Table(name = "recupera_usuario")

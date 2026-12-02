@@ -1,13 +1,31 @@
 package com.js.smartvolt.asiste.model
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.js.smartvolt.asiste.model.admin.Usuario
 import java.time.LocalDate
 import java.time.LocalTime
 
 enum class EstadoAsistencia{ CUMPLIDA, ATRASADA, FALTA, EN_REVISION, RECHAZADA}
 
-@Entity(tableName = "asistencia")
+@Entity(
+    tableName = "asistencia",
+    foreignKeys = [
+        ForeignKey(
+            entity = Usuario::class,
+            parentColumns = ["id"],
+            childColumns = ["usuarioId"],
+            onDelete = ForeignKey.SET_NULL,
+            onUpdate = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["usuarioId"]),
+        Index(value = ["fecha"])
+    ]
+)
 data class Asistencia(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val fecha: LocalDate,
