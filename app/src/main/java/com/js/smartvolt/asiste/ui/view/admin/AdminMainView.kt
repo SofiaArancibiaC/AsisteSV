@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.js.smartvolt.asiste.ui.components.AdminBottomBar
 import com.js.smartvolt.asiste.ui.components.HamburgerScaffold
+import com.js.smartvolt.asiste.ui.view.ConfiguracionView
 import androidx.compose.ui.unit.dp
 
 sealed class AdminScreen {
@@ -16,6 +17,9 @@ sealed class AdminScreen {
     object Reportes : AdminScreen()
     object Alertas : AdminScreen()
     object Usuarios : AdminScreen()
+    object Faenas : AdminScreen()
+    object Configuracion : AdminScreen()
+    data class FaenaForm(val id: Long?) : AdminScreen()
     data class DetalleAlerta(val id: String) : AdminScreen()
     data class PerfilUsuario(val codigo: String) : AdminScreen()
     object NuevoUsuario : AdminScreen()
@@ -29,7 +33,9 @@ fun AdminMainView(onCerrarSesion: () -> Unit = {}) {
     var current by remember { mutableStateOf<AdminScreen>(AdminScreen.Panel) }
     val tabFor: (AdminScreen) -> Int = { s ->
         when (s) {
-            is AdminScreen.Panel, is AdminScreen.DetalleAlerta -> 0
+            is AdminScreen.Panel, is AdminScreen.DetalleAlerta,
+            is AdminScreen.Faenas, is AdminScreen.FaenaForm,
+            is AdminScreen.Configuracion -> 0
             is AdminScreen.Reportes, is AdminScreen.DetalleOperario -> 1
             is AdminScreen.Alertas -> 2
             is AdminScreen.Usuarios, is AdminScreen.PerfilUsuario, is AdminScreen.NuevoUsuario,
@@ -39,8 +45,12 @@ fun AdminMainView(onCerrarSesion: () -> Unit = {}) {
     var selectedTab by remember { mutableStateOf(tabFor(current)) }
     LaunchedEffect(current) { selectedTab = tabFor(current) }
 
-    BackHandler(enabled = true) {
+    // Atrás navega dentro del panel; en la pantalla raíz se deja cerrar la app.
+    BackHandler(enabled = current != AdminScreen.Panel || selectedTab != 0) {
         when (current) {
+            is AdminScreen.Faenas -> current = AdminScreen.Panel
+            is AdminScreen.Configuracion -> current = AdminScreen.Panel
+            is AdminScreen.FaenaForm -> current = AdminScreen.Faenas
             is AdminScreen.DetalleAlerta -> current = AdminScreen.Alertas
             is AdminScreen.PerfilUsuario -> current = AdminScreen.Usuarios
             is AdminScreen.NuevoUsuario -> current = AdminScreen.Usuarios
@@ -53,7 +63,7 @@ fun AdminMainView(onCerrarSesion: () -> Unit = {}) {
 
     HamburgerScaffold(
         title = "AsisteSV Admin",
-        onConfiguracion = { },
+        onConfiguracion = { current = AdminScreen.Configuracion },
         onPerfil = { },
         onCerrarSesion = onCerrarSesion,
         bottomBar = {
@@ -69,10 +79,26 @@ fun AdminMainView(onCerrarSesion: () -> Unit = {}) {
         content = { padding ->
             Box(Modifier.padding(padding)) {
                 when (val s = current) {
-                    AdminScreen.Panel -> AdminPanelView(onOpenAlertas = { current = AdminScreen.Alertas }, onOpenUsuarios = { current = AdminScreen.Usuarios }, onOpenReporte = { current = AdminScreen.Reportes })
+                    AdminScreen.Panel -> AdminPanelView(
+                        onOpenAlertas = { current = AdminScreen.Alertas },
+                        onOpenUsuarios = { current = AdminScreen.Usuarios },
+                        onOpenReporte = { current = AdminScreen.Reportes },
+                        onOpenAlerta = { current = AdminScreen.DetalleAlerta(it) },
+                        onOpenFaenas = { current = AdminScreen.Faenas }
+                    )
                     AdminScreen.Reportes -> AdminReportesView(onOpenOperario = { current = AdminScreen.DetalleOperario(it) })
                     AdminScreen.Alertas -> AdminAlertasView(onOpenDetalle = { current = AdminScreen.DetalleAlerta(it) })
                     AdminScreen.Usuarios -> AdminUsuariosView(onNew = { current = AdminScreen.NuevoUsuario }, onOpenPerfil = { current = AdminScreen.PerfilUsuario(it) })
+                    AdminScreen.Faenas -> AdminFaenasView(
+                        onBack = { current = AdminScreen.Panel },
+                        onNew = { current = AdminScreen.FaenaForm(null) },
+                        onEdit = { current = AdminScreen.FaenaForm(it) }
+                    )
+                    AdminScreen.Configuracion -> ConfiguracionView()
+                    is AdminScreen.FaenaForm -> AdminFaenaFormView(
+                        id = s.id,
+                        onBack = { current = AdminScreen.Faenas }
+                    )
                     is AdminScreen.DetalleAlerta -> AdminDetalleAlertaView(id = s.id, onBack = { current = AdminScreen.Alertas })
                     is AdminScreen.PerfilUsuario -> AdminPerfilUsuarioView(codigo = s.codigo, onBack = { current = AdminScreen.Usuarios }, onTurnos = { current = AdminScreen.Turnos(s.codigo) }, onHorasExtra = { current = AdminScreen.HorasExtra(s.codigo) })
                     AdminScreen.NuevoUsuario -> AdminNuevoUsuarioView(onBack = { current = AdminScreen.Usuarios })

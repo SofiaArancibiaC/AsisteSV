@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.js.smartvolt.asiste.model.EstadoAsistencia
 import com.js.smartvolt.asiste.model.admin.Alerta
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
 import com.js.smartvolt.asiste.ui.components.*
@@ -38,11 +39,13 @@ import kotlinx.coroutines.launch
 // ---------------------------------------------------------------
 private fun Alerta.esValidada() = estado.equals("VALIDADA", ignoreCase = true)
 private fun Alerta.esRechazada() = estado.equals("RECHAZADA", ignoreCase = true)
+private fun Alerta.esEnRevision() = estado.contains("REVISION", ignoreCase = true)
 private fun Alerta.esSospechosa() = estado.contains("SOSPECH", ignoreCase = true)
 
 private fun Alerta.icono(): ImageVector = when {
     esValidada() -> Icons.Filled.Check
     esRechazada() -> Icons.Filled.Close
+    esEnRevision() -> Icons.Filled.Warning
     esSospechosa() -> Icons.Filled.Warning
     else -> Icons.Filled.Info
 }
@@ -50,6 +53,7 @@ private fun Alerta.icono(): ImageVector = when {
 private fun Alerta.etiqueta(): String = when {
     esValidada() -> "Validada"
     esRechazada() -> "Rechazada"
+    esEnRevision() -> "En revisión"
     esSospechosa() -> "Sospechosa"
     else -> estado.lowercase().replaceFirstChar { it.uppercase() }
 }
@@ -62,6 +66,7 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val alertaDao = DatabaseProvider.getAlertaDao(context)
+    val asistenciaDao = DatabaseProvider.getAsistenciaDao(context)
     val alertas by alertaDao.getAll().collectAsState(initial = emptyList())
     val alerta = alertas.firstOrNull { it.id.toString() == id }
 
@@ -212,7 +217,16 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
             OutlinedButton(
                 onClick = {
                     alerta?.let { a ->
-                        scope.launch { alertaDao.upsert(a.copy(estado = "RECHAZADA")) }
+                        scope.launch {
+                            alertaDao.upsert(a.copy(estado = "RECHAZADA"))
+                            a.asistenciaId?.let { id ->
+                                asistenciaDao.getById(id)?.let { asistencia ->
+                                    asistenciaDao.upsert(
+                                        asistencia.copy(estado = EstadoAsistencia.RECHAZADA)
+                                    )
+                                }
+                            }
+                        }
                     }
                 },
                 enabled = !resuelta,
@@ -235,7 +249,22 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
             Button(
                 onClick = {
                     alerta?.let { a ->
-                        scope.launch { alertaDao.upsert(a.copy(estado = "VALIDADA")) }
+                        scope.launch {
+                            alertaDao.upsert(a.copy(estado = "VALIDADA"))
+                            a.asistenciaId?.let { id ->
+                                asistenciaDao.getById(id)?.let { asistencia ->
+                                    val atrasada = asistencia.registro?.isAfter(
+                                        asistencia.inicioTurno.plusMinutes(10)
+                                    ) == true
+                                    asistenciaDao.upsert(
+                                        asistencia.copy(
+                                            estado = if (atrasada) EstadoAsistencia.ATRASADA
+                                            else EstadoAsistencia.CUMPLIDA
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 },
                 enabled = !resuelta,

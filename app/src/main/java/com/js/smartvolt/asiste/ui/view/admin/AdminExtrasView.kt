@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.ui.view.admin
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,12 +9,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,7 +39,10 @@ import com.js.smartvolt.asiste.model.admin.EstadoHorasExtras
 import com.js.smartvolt.asiste.model.admin.Turno
 import com.js.smartvolt.asiste.model.admin.Usuario
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
-import com.js.smartvolt.asiste.model.data.local.sha256
+import com.js.smartvolt.asiste.security.PasswordHasher
+import com.js.smartvolt.asiste.session.BiometricSessionManager
+import com.js.smartvolt.asiste.session.DeviceBindingStore
+import com.js.smartvolt.asiste.session.SessionManager
 import com.js.smartvolt.asiste.ui.components.*
 import com.js.smartvolt.asiste.ui.theme.Medidas
 import com.js.smartvolt.asiste.ui.theme.colorsCampo
@@ -45,9 +53,11 @@ import com.js.smartvolt.asiste.viewmodel.FaenaViewModel
 import com.js.smartvolt.asiste.viewmodel.FaenaViewModelFactory
 import com.js.smartvolt.asiste.viewmodel.UsuarioViewModel
 import com.js.smartvolt.asiste.viewmodel.UsuarioViewModelFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 // ---------------------------------------------------------------
 // Componentes compartidos
@@ -161,7 +171,6 @@ fun AdminUsuariosView(onNew: () -> Unit, onOpenPerfil: (String) -> Unit) {
     val dao = DatabaseProvider.getUsuarioDao(context)
     val vm: UsuarioViewModel = viewModel(factory = UsuarioViewModelFactory(dao))
     val usuarios by vm.usuarios.collectAsState()
-    val usuariosVisibles = usuarios.filter { !it.correo.contains("admin", ignoreCase = true) }
 
     Column(
         Modifier
@@ -172,7 +181,7 @@ fun AdminUsuariosView(onNew: () -> Unit, onOpenPerfil: (String) -> Unit) {
 
         Spacer(Modifier.height(Medidas.EspacioS))
 
-        BadgeEstado("Total: ${usuariosVisibles.size} usuarios", MaterialTheme.colorScheme.primary)
+        BadgeEstado("Total: ${usuarios.size} usuarios", MaterialTheme.colorScheme.primary)
 
         Spacer(Modifier.height(Medidas.EspacioM))
 
@@ -189,7 +198,7 @@ fun AdminUsuariosView(onNew: () -> Unit, onOpenPerfil: (String) -> Unit) {
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(usuariosVisibles) { u ->
+                items(usuarios) { u ->
                     Panel(onClick = { onOpenPerfil(u.codigo ?: u.correo) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Avatar(u.nombre.ifBlank { u.correo })
@@ -276,6 +285,15 @@ private fun AccionCard(
 
 @Composable
 fun AdminPerfilUsuarioView(codigo: String, onBack: () -> Unit, onTurnos: () -> Unit, onHorasExtra: () -> Unit) {
+    val context = LocalContext.current
+    val dao = DatabaseProvider.getUsuarioDao(context)
+    var usuario by remember(codigo) { mutableStateOf<Usuario?>(null) }
+    var mostrarResetEquipo by remember { mutableStateOf(false) }
+
+    LaunchedEffect(codigo) {
+        usuario = dao.getByCodigo(codigo)
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -291,13 +309,35 @@ fun AdminPerfilUsuarioView(codigo: String, onBack: () -> Unit, onTurnos: () -> U
                 Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Avatar(codigo, Medidas.AvatarL)
+                Avatar(usuario?.nombre?.ifBlank { codigo } ?: codigo, Medidas.AvatarL)
                 Spacer(Modifier.height(Medidas.EspacioM))
                 Text(
-                    text = codigo,
+                    text = usuario?.nombre?.ifBlank { codigo } ?: codigo,
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
                 )
+                Text(
+                    text = codigo,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                usuario?.let { u ->
+                    Spacer(Modifier.height(Medidas.EspacioS))
+                    Text(
+                        text = u.correo,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "${u.rol.name} · ${if (u.activo) "Activo" else "Inactivo"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (u.activo) MaterialTheme.estados.cumplida
+                        else MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
 
@@ -316,6 +356,58 @@ fun AdminPerfilUsuarioView(codigo: String, onBack: () -> Unit, onTurnos: () -> U
             icono = Icons.Filled.Add,
             onClick = onHorasExtra
         )
+        Spacer(Modifier.height(10.dp))
+        AccionCard(
+            titulo = "Restablecer dispositivo",
+            descripcion = "Libera la cuenta para vincular otro equipo",
+            icono = Icons.Filled.Refresh,
+            onClick = { mostrarResetEquipo = true }
+        )
+
+        Spacer(Modifier.height(Medidas.EspacioM))
+        Text(
+            "La contraseña solo puede cambiarla el propio usuario desde Configuración > Seguridad.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+    }
+
+    if (mostrarResetEquipo) {
+        AlertDialog(
+            onDismissRequest = { mostrarResetEquipo = false },
+            title = { Text("Restablecer dispositivo") },
+            text = {
+                Text(
+                    "La cuenta $codigo quedará libre para vincularse al próximo equipo " +
+                            "donde inicie sesión. Úsalo solo si el trabajador cambió de teléfono " +
+                            "o perdió el equipo."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        DeviceBindingStore.desvincular(context, codigo)
+                        if (SessionManager.usuario?.codigo == codigo) {
+                            BiometricSessionManager.limpiar(context)
+                        }
+                        mostrarResetEquipo = false
+                        Toast.makeText(
+                            context,
+                            "Vínculo de dispositivo restablecido para $codigo.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                ) {
+                    Text("RESTABLECER")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarResetEquipo = false }) {
+                    Text("CANCELAR")
+                }
+            }
+        )
     }
 }
 
@@ -328,12 +420,15 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
     val context = LocalContext.current
     val dao = DatabaseProvider.getUsuarioDao(context)
     val faenaDao = DatabaseProvider.getFaenaDao(context)
-    val vm: UsuarioViewModel = viewModel(factory = UsuarioViewModelFactory(dao))
     val faenaVm: FaenaViewModel = viewModel(factory = FaenaViewModelFactory(faenaDao))
     val faenas by faenaVm.faenas.collectAsState()
+    val scope = rememberCoroutineScope()
 
     var correo by remember { mutableStateOf("") }
     var nombre by remember { mutableStateOf("") }
+    var clave by remember { mutableStateOf("") }
+    var confirmarClave by remember { mutableStateOf("") }
+    var errorGuardar by remember { mutableStateOf<String?>(null) }
     var selectedFaenaId by remember { mutableStateOf(0L) }
     var expanded by remember { mutableStateOf(false) }
     var selectedRol by remember { mutableStateOf(Rol.OPERARIO) }
@@ -345,7 +440,10 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
 
     val correoValido = android.util.Patterns.EMAIL_ADDRESS.matcher(correo.trim()).matches()
     val correoInvalido = correo.isNotBlank() && !correoValido
-    val formularioValido = correoValido && nombre.isNotBlank() && selectedFaenaId != 0L
+    val claveValida = clave.length >= 8
+    val clavesCoinciden = clave == confirmarClave
+    val formularioValido = correoValido && nombre.isNotBlank() && selectedFaenaId != 0L &&
+            claveValida && clavesCoinciden
     val selectedName = faenas.firstOrNull { it.id == selectedFaenaId }?.nombre ?: "Seleccionar"
 
     Column(
@@ -434,42 +532,79 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
 
         Spacer(Modifier.height(Medidas.EspacioM))
 
-        Text(
-            text = "La contraseña inicial será \"123456\".",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        OutlinedTextField(
+            value = clave,
+            onValueChange = { clave = it },
+            label = { Text("Contraseña inicial") },
+            isError = clave.isNotBlank() && !claveValida,
+            supportingText = if (clave.isNotBlank() && !claveValida) {
+                { Text("Mínimo 8 caracteres") }
+            } else {
+                { Text("Mínimo 8 caracteres. El usuario podrá cambiarla después.") }
+            },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            shape = MaterialTheme.shapes.medium,
+            colors = colorsCampo(),
+            modifier = Modifier.fillMaxWidth()
         )
+
+        Spacer(Modifier.height(Medidas.EspacioM))
+
+        OutlinedTextField(
+            value = confirmarClave,
+            onValueChange = { confirmarClave = it },
+            label = { Text("Confirmar contraseña") },
+            isError = confirmarClave.isNotBlank() && !clavesCoinciden,
+            supportingText = if (confirmarClave.isNotBlank() && !clavesCoinciden) {
+                { Text("Las contraseñas no coinciden") }
+            } else null,
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            shape = MaterialTheme.shapes.medium,
+            colors = colorsCampo(),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        errorGuardar?.let {
+            Spacer(Modifier.height(Medidas.EspacioS))
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
 
         Spacer(Modifier.height(Medidas.EspacioL))
 
         BotonPrincipal("GUARDAR", enabled = formularioValido) {
             if (formularioValido) {
-                val codigo = "OP-${System.currentTimeMillis().toString().takeLast(3)}"
-                vm.agregar(
-                    Usuario(
-                        correo = correo.trim().lowercase(),
-                        nombre = nombre,
-                        passwordHash = sha256("123456"),
-                        codigo = codigo,
-                        rol = selectedRol,
-                        faenaId = selectedFaenaId,
-                        activo = true
-                    )
-                )
-                runBlocking {
+                val correoNormalizado = correo.trim().lowercase()
+                val codigo = "OP-" + UUID.randomUUID().toString()
+                    .replace("-", "")
+                    .take(6)
+                    .uppercase()
+                scope.launch {
+                    if (dao.existeCorreo(correoNormalizado) > 0) {
+                        errorGuardar = "Ya existe un usuario con ese correo."
+                        return@launch
+                    }
+                    val hash = withContext(Dispatchers.Default) { PasswordHasher.hash(clave) }
                     dao.insertar(
                         Usuario(
-                            correo = correo,
-                            nombre = nombre,
-                            passwordHash = sha256("123456"),
+                            correo = correoNormalizado,
+                            nombre = nombre.trim(),
+                            passwordHash = hash,
                             codigo = codigo,
                             rol = selectedRol,
                             faenaId = selectedFaenaId,
                             activo = true
                         )
                     )
+                    onBack()
                 }
-                onBack()
             }
         }
     }
@@ -582,7 +717,7 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
 
         BotonPrincipal("GUARDAR TURNO", enabled = selectedUsuarioId != 0L) {
             if (selectedUsuarioId != 0L) {
-                runBlocking {
+                scope.launch {
                     turnoDao.upsert(
                         Turno(
                             usuarioId = selectedUsuarioId,
@@ -838,7 +973,7 @@ fun AdminHorasExtraView(codigo: String, onBack: () -> Unit) {
 
         BotonPrincipal("GUARDAR HORA EXTRA", enabled = selectedUsuarioId != 0L && horas.toDoubleOrNull() != null) {
             if (selectedUsuarioId != 0L) {
-                runBlocking {
+                scope.launch {
                     horaExtraDao.upsert(
                         HoraExtra(
                             usuarioId = selectedUsuarioId,

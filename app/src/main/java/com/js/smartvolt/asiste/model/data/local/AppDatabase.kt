@@ -12,7 +12,7 @@ import com.js.smartvolt.asiste.model.admin.Usuario
 
 @Database(
     entities = [Asistencia::class, Usuario::class, Alerta::class, Turno::class, HoraExtra::class, Faena::class],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

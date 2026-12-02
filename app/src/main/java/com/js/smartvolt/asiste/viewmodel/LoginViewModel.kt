@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.js.smartvolt.asiste.data.repository.AuthRepository
+import com.js.smartvolt.asiste.data.repository.ResultadoLogin
 import com.js.smartvolt.asiste.session.SessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,12 +36,23 @@ class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
         viewModelScope.launch {
             _estado.value = LoginEstado.Cargando
             try {
-                val usuario = auth.login(correo.trim().lowercase(), pass)
-                if (usuario != null) {
-                    SessionManager.set(usuario)
-                    _estado.value = LoginEstado.Exito(usuario.codigo)
-                } else {
-                    _estado.value = LoginEstado.Error("Correo o contraseña incorrectos")
+                when (val resultado = auth.login(correo.trim().lowercase(), pass)) {
+                    is ResultadoLogin.Ok -> {
+                        SessionManager.set(resultado.usuario)
+                        _estado.value = LoginEstado.Exito(resultado.usuario.codigo)
+                    }
+
+                    ResultadoLogin.CredencialesInvalidas ->
+                        _estado.value = LoginEstado.Error("Correo o contraseña incorrectos")
+
+                    ResultadoLogin.CuentaInactiva ->
+                        _estado.value = LoginEstado.Error("Tu cuenta está inactiva. Contacta al administrador.")
+
+                    is ResultadoLogin.DispositivoBloqueado ->
+                        _estado.value = LoginEstado.Error(resultado.mensaje)
+
+                    is ResultadoLogin.Bloqueado ->
+                        _estado.value = LoginEstado.Error(resultado.mensaje)
                 }
             } catch (e: Exception) {
                 _estado.value = LoginEstado.Error("Error interno: ${e.message}")

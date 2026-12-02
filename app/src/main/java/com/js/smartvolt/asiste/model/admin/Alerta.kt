@@ -27,6 +27,7 @@ data class Alerta(
     val tipoMarca: TipoMarca,
     val hora: LocalTime,
     val faenaId: Long,
-    val motivo: String,           // "ubicación simulada", "GPS sin baliza", etc.
-    val estado: String            // "RECHAZADA" o "REVISION"
+    val motivo: String,           // detalle del motivo de la revisión
+    val estado: String,           // "EN_REVISION", "VALIDADA" o "RECHAZADA"
+    val asistenciaId: Long? = null // vínculo con la marca que originó la alerta
 )

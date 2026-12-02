@@ -32,7 +32,7 @@ import com.js.smartvolt.asiste.ui.theme.tenue
 
 private enum class FiltroAlerta(val label: String) {
     TODAS("Todas"),
-    SOSPECHOSAS("Sospechosas"),
+    EN_REVISION("En revisión"),
     RECHAZADAS("Rechazadas")
 }
 
@@ -41,11 +41,13 @@ private enum class FiltroAlerta(val label: String) {
 // ---------------------------------------------------------------
 private fun Alerta.esValidada() = estado.equals("VALIDADA", ignoreCase = true)
 private fun Alerta.esRechazada() = estado.equals("RECHAZADA", ignoreCase = true)
+private fun Alerta.esEnRevision() = estado.contains("REVISION", ignoreCase = true)
 private fun Alerta.esSospechosa() = estado.contains("SOSPECH", ignoreCase = true)
 
 private fun Alerta.icono(): ImageVector = when {
     esValidada() -> Icons.Filled.Check
     esRechazada() -> Icons.Filled.Close
+    esEnRevision() -> Icons.Filled.Warning
     esSospechosa() -> Icons.Filled.Warning
     else -> Icons.Filled.Info
 }
@@ -53,6 +55,7 @@ private fun Alerta.icono(): ImageVector = when {
 private fun Alerta.etiqueta(): String = when {
     esValidada() -> "Validada"
     esRechazada() -> "Rechazada"
+    esEnRevision() -> "En revisión"
     esSospechosa() -> "Sospechosa"
     else -> estado.lowercase().replaceFirstChar { it.uppercase() }
 }
@@ -75,7 +78,7 @@ fun AdminAlertasView(onOpenDetalle: (String) -> Unit) {
             .filter { a ->
                 when (filtro) {
                     FiltroAlerta.TODAS -> true
-                    FiltroAlerta.SOSPECHOSAS -> a.esSospechosa()
+                    FiltroAlerta.EN_REVISION -> a.esEnRevision()
                     FiltroAlerta.RECHAZADAS -> a.esRechazada()
                 }
             }
@@ -199,6 +202,12 @@ private fun AlertaCard(alerta: Alerta, onVerDetalle: () -> Unit) {
 
                 Spacer(Modifier.height(10.dp))
 
+                Text(
+                    text = "MOTIVO",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = alerta.motivo,
                     style = MaterialTheme.typography.bodyMedium,

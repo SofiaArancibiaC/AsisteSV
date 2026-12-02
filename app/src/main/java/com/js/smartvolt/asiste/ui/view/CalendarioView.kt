@@ -52,11 +52,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.js.smartvolt.asiste.model.Asistencia
 import com.js.smartvolt.asiste.model.EstadoAsistencia
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
-import com.js.smartvolt.asiste.model.data.local.UbicacionProvider
 import com.js.smartvolt.asiste.ui.theme.AsisteSVTheme
 import com.js.smartvolt.asiste.ui.theme.ColorHoy
 import com.js.smartvolt.asiste.ui.theme.TextoOscuro
@@ -66,7 +64,6 @@ import com.js.smartvolt.asiste.ui.theme.EstadoColors
 import com.js.smartvolt.asiste.ui.theme.LocalEstadoColors
 import com.js.smartvolt.asiste.ui.theme.degradadoFondo
 import com.js.smartvolt.asiste.viewmodel.AsistenciaViewModel
-import com.js.smartvolt.asiste.viewmodel.AsistenciaViewModelFactory
 import com.kizitonwose.calendar.compose.HorizontalCalendar
 import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.CalendarDay
@@ -105,16 +102,11 @@ private fun EstadoColors.de(estado: EstadoAsistencia): Color = when (estado) {
 }
 
 @Composable
-fun CalendarioView(codigoOperario: String = "OP-014") {
+fun CalendarioView(viewModel: AsistenciaViewModel, usuarioId: Long) {
     val context = LocalContext.current
 
-    val dao = remember { DatabaseProvider.getDao(context) }
-    val ubicacion = remember { UbicacionProvider(context) }
-    val vm: AsistenciaViewModel = viewModel(
-        factory = AsistenciaViewModelFactory(dao, ubicacion)
-    )
-    val attendances by vm.attendances.collectAsState()
-    val selected by vm.selected.collectAsState()
+    val attendances by viewModel.attendances.collectAsState()
+    val selected by viewModel.selected.collectAsState()
 
     val formatoHora = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val dias = remember(attendances) {
@@ -122,16 +114,10 @@ fun CalendarioView(codigoOperario: String = "OP-014") {
     }
     val seleccionado = remember(selected) { selected?.aUi(formatoHora) }
 
-    val usuarioDao = remember { DatabaseProvider.getUsuarioDao(context) }
     val turnoDao = remember { DatabaseProvider.getTurnoDao(context) }
     val horaExtraDao = remember { DatabaseProvider.getHoraExtraDao(context) }
-    var usuarioId by remember { mutableStateOf(0L) }
-    LaunchedEffect(codigoOperario) {
-        val u = usuarioDao.getByCodigo(codigoOperario)
-        if (u != null) usuarioId = u.id
-    }
-    val turnos by (if (usuarioId != 0L) turnoDao.getByUsuario(usuarioId) else turnoDao.getAll()).collectAsState(initial = emptyList())
-    val horasExtra by (if (usuarioId != 0L) horaExtraDao.getByUsuario(usuarioId) else kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
+    val turnos by turnoDao.getByUsuario(usuarioId).collectAsState(initial = emptyList())
+    val horasExtra by horaExtraDao.getByUsuario(usuarioId).collectAsState(initial = emptyList())
     val horasExtraFechas = remember(horasExtra) { horasExtra.map { it.fecha }.toSet() }
 
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -142,9 +128,9 @@ fun CalendarioView(codigoOperario: String = "OP-014") {
         CalendarioContenido(
             dias = dias,
             seleccionado = seleccionado,
-            onMesVisible = { vm.setMonth(it) },
-            onSeleccionar = { selectedDate = it; vm.selectDate(it) },
-            onLimpiar = { selectedDate = null; vm.clearSelection() },
+            onMesVisible = { viewModel.setMonth(it) },
+            onSeleccionar = { selectedDate = it; viewModel.selectDate(it) },
+            onLimpiar = { selectedDate = null; viewModel.clearSelection() },
             turnos = turnos.map { it.dia }.toSet(),
             horasExtra = horasExtraFechas
         )
@@ -582,7 +568,7 @@ private fun DetalleDia(dia: DiaAsistenciaUi) {
         EstadoAsistencia.CUMPLIDA -> "CUMPLIDA"
         EstadoAsistencia.ATRASADA -> "ATRASADA"
         EstadoAsistencia.FALTA -> "FALTA"
-        EstadoAsistencia.EN_REVISION -> "EN REVISION"
+        EstadoAsistencia.EN_REVISION -> "EN REVISIÓN"
         EstadoAsistencia.RECHAZADA -> "RECHAZADA"
     }
 

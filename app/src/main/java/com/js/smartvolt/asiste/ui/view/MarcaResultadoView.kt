@@ -63,6 +63,7 @@ data class CheckPresencia(
 /** Datos que necesita la pantalla para mostrar una marca aprobada o rechazada. */
 data class ResultadoMarca(
     val aprobada: Boolean,
+    val pendiente: Boolean = false,
     val titulo: String,
     val subtitulo: String,
     val checks: List<CheckPresencia>,
@@ -99,34 +100,127 @@ data class ResultadoMarca(
             )
         }
 
-        /** Marca rechazada por ubicación simulada (Fake GPS). */
-        fun rechazadaPorFakeGps(gpsEnFaena: Boolean = true) = ResultadoMarca(
+        /** Entrada registrada en revisión por ubicación simulada (Fake GPS). */
+        fun enRevisionPorFakeGps(gpsEnFaena: Boolean = true) = ResultadoMarca(
             aprobada = false,
-            titulo = "MARCA RECHAZADA",
-            subtitulo = "Se detectó una ubicación simulada",
+            pendiente = true,
+            titulo = "MARCA EN REVISIÓN",
+            subtitulo = "Tu entrada quedó en revisión",
             checks = listOf(
                 CheckPresencia("GPS en faena", if (gpsEnFaena) "SÍ" else "NO", gpsEnFaena),
-                CheckPresencia("Baliza BLE", "NO DETECTADA", false),
-                CheckPresencia("Mock Location", "ACTIVO", false)
+                CheckPresencia("Ubicación simulada", "SÍ", false)
             ),
-            mensaje = "Desactiva las ubicaciones simuladas y el modo desarrollador. " +
-                    "Luego acércate a la baliza de tu frente.",
-            nota = "El intento quedó registrado.",
+            mensaje = "Tu entrada quedó registrada en revisión porque el dispositivo reportó " +
+                    "ubicación simulada. El capataz revisará el caso.",
+            nota = "Motivo: ubicación simulada (mock location)",
+            textoBoton = "VOLVER AL INICIO"
+        )
+
+        /** Entrada registrada en revisión porque el operario está fuera del radio de la faena. */
+        fun enRevisionFueraDeFaena(distanciaMetros: Int, radioMetros: Int) = ResultadoMarca(
+            aprobada = false,
+            pendiente = true,
+            titulo = "MARCA EN REVISIÓN",
+            subtitulo = "Tu entrada quedó en revisión",
+            checks = listOf(
+                CheckPresencia("Distancia a la faena", "$distanciaMetros m", false),
+                CheckPresencia("Radio permitido", "$radioMetros m", true)
+            ),
+            mensaje = "Tu entrada quedó registrada en revisión porque estabas fuera del radio " +
+                    "de la faena. El capataz revisará el caso.",
+            nota = "Motivo: fuera del radio de la faena",
+            textoBoton = "VOLVER AL INICIO"
+        )
+
+        /** Entrada registrada en revisión porque la baliza BLE no se detectó o está lejos. */
+        fun enRevisionBaliza(rssi: Int?, rssiMin: Int) = ResultadoMarca(
+            aprobada = false,
+            pendiente = true,
+            titulo = "MARCA EN REVISIÓN",
+            subtitulo = "La baliza BLE no fue validada",
+            checks = listOf(
+                CheckPresencia("GPS dentro de la faena", "SÍ", true),
+                CheckPresencia(
+                    "Baliza BLE",
+                    if (rssi != null) "$rssi dBm" else "NO DETECTADA",
+                    false
+                ),
+                CheckPresencia("RSSI mínimo", "$rssiMin dBm", true)
+            ),
+            mensaje = "Tu entrada quedó registrada en revisión porque no se pudo validar " +
+                    "la baliza BLE de la faena. El capataz revisará el caso.",
+            nota = "Motivo: baliza BLE no detectada o fuera de rango",
+            textoBoton = "VOLVER AL INICIO"
+        )
+
+        /** La baliza no está disponible (permiso, Bluetooth o configuración). No se registra nada. */
+        fun errorBaliza(motivo: String) = ResultadoMarca(
+            aprobada = false,
+            titulo = "BALIZA NO DISPONIBLE",
+            subtitulo = "No se pudo validar la baliza BLE",
+            checks = listOf(
+                CheckPresencia("Baliza BLE", "SIN DATOS", false)
+            ),
+            mensaje = motivo,
+            nota = "Revisa Bluetooth y el permiso de Dispositivos cercanos.",
             textoBoton = "REINTENTAR"
         )
 
-        /** Marca rechazada porque el operario está fuera del radio de la faena. */
-        fun rechazadaFueraDeFaena(distanciaMetros: Int) = ResultadoMarca(
+        /** Salida no registrada porque la baliza BLE no se detectó o está lejos. */
+        fun salidaRechazadaBaliza(motivo: String) = ResultadoMarca(
             aprobada = false,
-            titulo = "MARCA RECHAZADA",
+            titulo = "SALIDA NO REGISTRADA",
+            subtitulo = "No se pudo validar la baliza BLE",
+            checks = listOf(
+                CheckPresencia("GPS dentro de la faena", "SÍ", true),
+                CheckPresencia("Baliza BLE", "NO VALIDADA", false)
+            ),
+            mensaje = motivo,
+            nota = "Verifica Bluetooth, el permiso de Dispositivos cercanos y la distancia a la baliza.",
+            textoBoton = "REINTENTAR"
+        )
+
+        /** Salida no registrada porque el dispositivo reporta ubicación simulada. */
+        fun salidaRechazadaPorFakeGps(gpsEnFaena: Boolean = true) = ResultadoMarca(
+            aprobada = false,
+            titulo = "SALIDA NO REGISTRADA",
+            subtitulo = "Se detectó ubicación simulada",
+            checks = listOf(
+                CheckPresencia("GPS en faena", if (gpsEnFaena) "SÍ" else "NO", gpsEnFaena),
+                CheckPresencia("Ubicación simulada", "SÍ", false)
+            ),
+            mensaje = "No pudimos registrar tu salida porque el dispositivo reportó " +
+                    "ubicación simulada. Desactívala y vuelve a intentar.",
+            nota = null,
+            textoBoton = "REINTENTAR"
+        )
+
+        /** Salida no registrada porque el operario está fuera del radio de la faena. */
+        fun salidaRechazadaFueraDeFaena(distanciaMetros: Int) = ResultadoMarca(
+            aprobada = false,
+            titulo = "SALIDA NO REGISTRADA",
             subtitulo = "Estás fuera de la faena",
             checks = listOf(
                 CheckPresencia("GPS dentro de la faena", "NO · A $distanciaMetros m", false),
                 CheckPresencia("Ubicación simulada", "NO", true)
             ),
-            mensaje = "Acércate a la faena y vuelve a intentar.",
-            nota = "El intento quedó registrado.",
+            mensaje = "No pudimos registrar tu salida porque estás fuera del radio de la " +
+                    "faena. Acércate y vuelve a intentar.",
+            nota = null,
             textoBoton = "REINTENTAR"
+        )
+
+        /** No se pudo identificar al trabajador autenticado. No se guarda nada. */
+        fun errorSesion() = ResultadoMarca(
+            aprobada = false,
+            titulo = "SESIÓN NO VÁLIDA",
+            subtitulo = "No se pudo identificar al trabajador",
+            checks = listOf(
+                CheckPresencia("Usuario autenticado", "NO IDENTIFICADO", false)
+            ),
+            mensaje = "Vuelve a iniciar sesión para registrar tu marca.",
+            nota = null,
+            textoBoton = "ENTENDIDO"
         )
 
         /** No se pudo leer el GPS (sin permiso, GPS apagado o error). No se guarda nada. */
@@ -155,14 +249,15 @@ data class ResultadoMarca(
         )
 
         /** Salida registrada correctamente. */
-        fun salidaRegistrada(hora: String) = ResultadoMarca(
+        fun salidaRegistrada(hora: String, rssi: Int? = null) = ResultadoMarca(
             aprobada = true,
             titulo = "SALIDA REGISTRADA",
             subtitulo = "Salida registrada a las $hora",
-            checks = listOf(
-                CheckPresencia("GPS dentro de la faena", "SÍ", true),
-                CheckPresencia("Ubicación simulada", "NO", true)
-            ),
+            checks = buildList {
+                add(CheckPresencia("GPS dentro de la faena", "SÍ", true))
+                if (rssi != null) add(CheckPresencia("Baliza BLE de la faena", "$rssi dBm", true))
+                add(CheckPresencia("Ubicación simulada", "NO", true))
+            },
             mensaje = "Tu jornada quedó cerrada correctamente.",
             nota = null,
             textoBoton = "VOLVER AL INICIO"
@@ -177,7 +272,11 @@ fun MarcaResultadoScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val estados = LocalEstadoColors.current
-    val colorPrincipal = if (resultado.aprobada) estados.cumplida else estados.falta
+    val colorPrincipal = when {
+        resultado.pendiente -> estados.enRevision
+        resultado.aprobada -> estados.cumplida
+        else -> estados.falta
+    }
 
     Column(
         modifier = Modifier
@@ -193,13 +292,21 @@ fun MarcaResultadoScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Text(
-                text = if (resultado.aprobada) "MARCA VÁLIDA" else "MARCA NO VÁLIDA",
+                text = when {
+                    resultado.pendiente -> "MARCA EN REVISIÓN"
+                    resultado.aprobada -> "MARCA VÁLIDA"
+                    else -> "MARCA NO VÁLIDA"
+                },
                 color = cs.primary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                text = if (resultado.aprobada) "Entrada registrada" else "Entrada rechazada",
+                text = when {
+                    resultado.pendiente -> "Entrada enviada al capataz"
+                    resultado.aprobada -> "Entrada registrada"
+                    else -> "Entrada rechazada"
+                },
                 color = cs.onSurfaceVariant,
                 fontSize = 12.sp
             )
@@ -233,6 +340,7 @@ fun MarcaResultadoScreen(
                 // Círculo animado con ✓ o ✕ dibujado trazo a trazo
                 IconoResultadoAnimado(
                     aprobada = resultado.aprobada,
+                    pendiente = resultado.pendiente,
                     color = colorPrincipal,
                     colorSimbolo = estados.sobreEstado,
                     clave= resultado.subtitulo,
@@ -362,7 +470,7 @@ private fun FilaCheck(check: CheckPresencia) {
 private fun PreviewRechazada() {
     AsisteSVTheme {
         MarcaResultadoScreen(
-            resultado = ResultadoMarca.rechazadaPorFakeGps(),
+            resultado = ResultadoMarca.enRevisionPorFakeGps(),
             onAccion = {}
         )
     }
@@ -381,6 +489,7 @@ private fun PreviewAprobada() {
 @Composable
 private fun IconoResultadoAnimado(
     aprobada: Boolean,
+    pendiente: Boolean = false,
     color: Color,
     colorSimbolo: Color,
     clave: Any? = null,
@@ -397,7 +506,7 @@ private fun IconoResultadoAnimado(
     // Progreso del trazo del símbolo (0 = nada, 1 = completo)
     val progreso = remember { Animatable(0f) }
 
-    LaunchedEffect(aprobada, clave) {
+    LaunchedEffect(aprobada, pendiente, clave) {
         // Reinicio por si el resultado cambia
         escala.snapTo(0f)
         alfaCirculo.snapTo(0f)
@@ -471,6 +580,7 @@ private fun IconoResultadoAnimado(
         ) {
             dibujarSimbolo(
                 aprobada = aprobada,
+                pendiente = pendiente,
                 progreso = progreso.value,
                 color = colorSimbolo,
                 grosor = size.width * 0.13f
@@ -479,9 +589,10 @@ private fun IconoResultadoAnimado(
     }
 }
 
-/** Dibuja un ✓ o un ✕ de forma progresiva. */
+/** Dibuja un ✓, un ✕ o un signo de exclamación de forma progresiva. */
 private fun DrawScope.dibujarSimbolo(
     aprobada: Boolean,
+    pendiente: Boolean,
     progreso: Float,
     color: Color,
     grosor: Float
@@ -506,7 +617,19 @@ private fun DrawScope.dibujarSimbolo(
         )
     }
 
-    if (aprobada) {
+    if (pendiente) {
+        // ! : primero la barra vertical, luego el punto
+        val arriba = Offset(w * 0.5f, h * 0.10f)
+        val abajo = Offset(w * 0.5f, h * 0.62f)
+        tramo(arriba, abajo, 0f, 0.75f)
+        if (progreso > 0.75f) {
+            drawCircle(
+                color = color,
+                radius = grosor * 0.62f,
+                center = Offset(w * 0.5f, h * 0.86f)
+            )
+        }
+    } else if (aprobada) {
         // ✓ : primero la bajada corta, luego la subida larga
         val p1 = Offset(w * 0.12f, h * 0.54f)
         val p2 = Offset(w * 0.40f, h * 0.82f)

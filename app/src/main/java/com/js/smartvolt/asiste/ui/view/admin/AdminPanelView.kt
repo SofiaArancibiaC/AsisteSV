@@ -3,11 +3,14 @@ package com.js.smartvolt.asiste.ui.view.admin
 import com.js.smartvolt.asiste.ui.components.*
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +31,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun AdminPanelView(onOpenAlertas: () -> Unit, onOpenUsuarios: () -> Unit, onOpenReporte: () -> Unit) {
+fun AdminPanelView(
+    onOpenAlertas: () -> Unit,
+    onOpenUsuarios: () -> Unit,
+    onOpenReporte: () -> Unit,
+    onOpenAlerta: (String) -> Unit = {},
+    onOpenFaenas: () -> Unit = {}
+) {
     val context = LocalContext.current
     val usuarioDao = DatabaseProvider.getUsuarioDao(context)
     val asistenciaDao = DatabaseProvider.getAsistenciaDao(context)
@@ -39,6 +48,12 @@ fun AdminPanelView(onOpenAlertas: () -> Unit, onOpenUsuarios: () -> Unit, onOpen
     val usuarios by vm.usuarios.collectAsState()
     val asistencias by asistenciaDao.getAll().collectAsState(initial = emptyList())
     val usuariosConFaena by usuarioDao.getUsuariosConFaena().collectAsState(initial = emptyList())
+    val alertaDao = DatabaseProvider.getAlertaDao(context)
+    val alertas by alertaDao.getAll().collectAsState(initial = emptyList())
+    val pendientes = alertas.filter {
+        !it.estado.equals("VALIDADA", ignoreCase = true) &&
+                !it.estado.equals("RECHAZADA", ignoreCase = true)
+    }
     val scope = rememberCoroutineScope()
 
     var dia by remember { mutableStateOf(LocalDate.now()) }
@@ -117,28 +132,79 @@ fun AdminPanelView(onOpenAlertas: () -> Unit, onOpenUsuarios: () -> Unit, onOpen
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KpiCard("0", "AUSENTES", Modifier.weight(1f)) { onOpenUsuarios() }
-            KpiCard("0", "ALERTAS", Modifier.weight(1f)) { onOpenAlertas() }
+            KpiCard("${pendientes.size}", "ALERTAS", Modifier.weight(1f)) { onOpenAlertas() }
         }
 
         Spacer(Modifier.height(16.dp))
         Text("REQUIERE ATENCIÓN", style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(4.dp))
-        Card(Modifier.fillMaxWidth()) {
+        Card(
+            Modifier
+                .fillMaxWidth()
+                .clickable { onOpenAlertas() }
+        ) {
             Column(Modifier.padding(12.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("4 alertas sin revisar")
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (pendientes.isEmpty()) "Sin alertas pendientes"
+                        else "${pendientes.size} alerta(s) sin revisar",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Text("›", color = MaterialTheme.colorScheme.primary)
                 }
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("2 horas extra por aprobar")
-                    Text("›", color = MaterialTheme.colorScheme.primary)
+
+                pendientes.take(3).forEach { alerta ->
+                    HorizontalDivider(
+                        Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenAlerta(alerta.id.toString()) }
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "${alerta.codigoOperario} · " +
+                                        "${alerta.tipoMarca} ${alerta.hora}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "EN REVISIÓN",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = alerta.motivo,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("ASISTENCIA POR FAENA", style = MaterialTheme.typography.titleSmall)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("ASISTENCIA POR FAENA", style = MaterialTheme.typography.titleSmall)
+            TextButton(onClick = onOpenFaenas) { Text("ADMINISTRAR") }
+        }
         Spacer(Modifier.height(4.dp))
         if (faenas.isEmpty()) {
             Text("No hay faenas registradas")

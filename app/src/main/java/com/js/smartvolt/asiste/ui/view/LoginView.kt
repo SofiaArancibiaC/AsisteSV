@@ -30,7 +30,8 @@ fun LoginView(
     onLogin: (correo: String, pass: String) -> Unit = { _, _ -> },
     onOlvideClave: () -> Unit={},
     error: String? = null,
-    cargando: Boolean = false
+    cargando: Boolean = false,
+    onBiometria: (() -> Unit)? = null
 ) {
     //Estados
     var correo by remember { mutableStateOf("") }
@@ -182,6 +183,25 @@ fun LoginView(
                 .height(54.dp)
                 .background(DegradadoMarca, RoundedCornerShape(16.dp))
             )
+
+        if (onBiometria != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onBiometria,
+                enabled = !cargando,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Icon(Icons.Default.Fingerprint, contentDescription = "Huella")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "DESBLOQUEAR CON HUELLA",
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
     }
 }
 

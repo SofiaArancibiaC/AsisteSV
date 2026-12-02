@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model.admin
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -11,5 +12,13 @@ data class Faena(
     val total: Int = 0,
     val latitud: Double = 0.0,
     val longitud: Double = 0.0,
-    val radioMetros: Double = 100.0
-)
+    val radioMetros: Double = 100.0,
+    // Baliza iBeacon de la faena. Si balizaUuid está vacío, solo se valida el GPS.
+    @ColumnInfo(defaultValue = "''") val balizaUuid: String = "",
+    val balizaMajor: Int? = null,
+    val balizaMinor: Int? = null,
+    @ColumnInfo(defaultValue = "-75") val balizaRssiMin: Int = -75
+) {
+    /** La faena exige acercarse a una baliza BLE configurada. */
+    val requiereBaliza: Boolean get() = balizaUuid.isNotBlank()
+}

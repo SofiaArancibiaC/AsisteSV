@@ -9,6 +9,9 @@ import com.js.smartvolt.asiste.ui.view.ResultadoMarca
 import com.js.smartvolt.asiste.model.EstadoAsistencia
 import com.js.smartvolt.asiste.model.admin.Faena
 import com.js.smartvolt.asiste.model.data.local.AsistenciaDAO
+import com.js.smartvolt.asiste.model.data.local.BalizaProvider
+import com.js.smartvolt.asiste.model.data.local.EstadoBaliza
+import com.js.smartvolt.asiste.model.data.local.ResultadoBaliza
 import com.js.smartvolt.asiste.model.data.local.ResultadoUbicacion
 import com.js.smartvolt.asiste.model.data.local.UbicacionProvider
 
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -35,6 +39,11 @@ data class PresenciaUi(
     val distanciaMetros: Float? = null,
     val dentroFaena: Boolean = false,
     val simulada: Boolean = false,
+    val balizaConfigurada: Boolean = false,
+    val balizaDetectada: Boolean = false,
+    val balizaRssi: Int? = null,
+    val balizaEstado: EstadoBaliza = EstadoBaliza.NO_CONFIGURADA,
+    val balizaMensaje: String? = null,
     val aviso: String? = null
 )
 
@@ -42,7 +51,8 @@ data class PresenciaUi(
 class AsistenciaViewModel(
     private val dao: AsistenciaDAO,
     private val ubicacion: UbicacionProvider,
-    private val alertaDao: com.js.smartvolt.asiste.model.data.local.AlertaDao? = null
+    private val alertaDao: com.js.smartvolt.asiste.model.data.local.AlertaDao? = null,
+    private val baliza: BalizaProvider? = null
 ) : ViewModel() {
 
     // ---------- Calendario ----------
@@ -65,18 +75,40 @@ class AsistenciaViewModel(
     private val _asistenciaHoy = MutableStateFlow<Asistencia?>(null)
     val asistenciaHoy: StateFlow<Asistencia?> = _asistenciaHoy.asStateFlow()
 
+    private val _usuarioId = MutableStateFlow<Long?>(null)
     private var marcando = false
 
     init {
         viewModelScope.launch {
-            _month.flatMapLatest { m ->
-                dao.getByRange(m.atDay(1), m.atEndOfMonth()).map { list ->
-                    list.associateBy { it.fecha }
+            _usuarioId.flatMapLatest { uid ->
+                if (uid == null) {
+                    flowOf(emptyMap<LocalDate, Asistencia>())
+                } else {
+                    _month.flatMapLatest { m ->
+                        dao.getByRangeUsuario(uid, m.atDay(1), m.atEndOfMonth()).map { list ->
+                            list.associateBy { it.fecha }
+                        }
+                    }
                 }
             }.collect { _attendances.value = it }
         }
         viewModelScope.launch {
-            _asistenciaHoy.value = dao.getByFecha(LocalDate.now()).lastOrNull()
+            _usuarioId.collect { uid ->
+                _asistenciaHoy.value = if (uid == null) {
+                    null
+                } else {
+                    dao.getByFechaUsuario(uid, LocalDate.now()).lastOrNull()
+                }
+            }
+        }
+    }
+
+    /** Vincula el ViewModel con el usuario autenticado. */
+    fun configurarUsuario(usuarioId: Long?) {
+        if (_usuarioId.value != usuarioId) {
+            _usuarioId.value = usuarioId
+            _selected.value = null
+            _asistenciaHoy.value = null
         }
     }
 
@@ -104,7 +136,12 @@ class AsistenciaViewModel(
         marcando = true
         viewModelScope.launch {
             try {
-                val yaMarcada = dao.getByFecha(fecha).firstOrNull {
+                val usuarioId = _usuarioId.value
+                if (usuarioId == null) {
+                    _resultado.value = ResultadoMarca.errorSesion()
+                    return@launch
+                }
+                val yaMarcada = dao.getByFechaUsuario(usuarioId, fecha).firstOrNull {
                     it.estado == EstadoAsistencia.CUMPLIDA || it.estado == EstadoAsistencia.ATRASADA
                 }
                 if (yaMarcada != null) {
@@ -130,37 +167,87 @@ class AsistenciaViewModel(
                         )
 
                     lectura.simulada -> {
-                        dao.upsert(nuevaAsistencia(fecha, EstadoAsistencia.RECHAZADA, inicioTurno, finTurno, registro, lat, lng))
-                        alertaDao?.upsert(com.js.smartvolt.asiste.model.admin.Alerta(
-                            codigoOperario = codigoOperario,
-                            tipoMarca = com.js.smartvolt.asiste.model.admin.TipoMarca.ENTRADA,
-                            hora = registro,
-                            faenaId = faena.id,
-                            motivo = "Ubicación simulada",
-                            estado = "REVISION"
-                        ))
-                        _resultado.value = ResultadoMarca.rechazadaPorFakeGps(lectura.dentroFaena)
+                        val distancia = (lectura.distanciaMetros ?: 0f).toInt()
+                        val motivo = buildString {
+                            append("Ubicación simulada (mock location) detectada.")
+                            if (lectura.dentroFaena) {
+                                append(" El GPS simulado indica dentro de la faena.")
+                            } else {
+                                append(" El GPS simulado indica fuera del radio de la faena ($distancia m).")
+                            }
+                            lectura.precisionMetros?.let {
+                                append(" Precisión reportada: ±${it.toInt()} m.")
+                            }
+                        }
+                        guardarEnRevision(
+                            usuarioId, fecha, inicioTurno, finTurno, registro, lat, lng,
+                            faena, codigoOperario, motivo
+                        )
+                        _resultado.value = ResultadoMarca.enRevisionPorFakeGps(lectura.dentroFaena)
                     }
 
                     !lectura.dentroFaena -> {
-                        dao.upsert(nuevaAsistencia(fecha, EstadoAsistencia.RECHAZADA, inicioTurno, finTurno, registro, lat, lng))
-                        alertaDao?.upsert(com.js.smartvolt.asiste.model.admin.Alerta(
-                            codigoOperario = codigoOperario,
-                            tipoMarca = com.js.smartvolt.asiste.model.admin.TipoMarca.ENTRADA,
-                            hora = registro,
-                            faenaId = faena.id,
-                            motivo = "Fuera de faena",
-                            estado = "REVISION"
-                        ))
-                        _resultado.value = ResultadoMarca.rechazadaFueraDeFaena(
-                            (lectura.distanciaMetros ?: 0f).toInt()
+                        val distancia = (lectura.distanciaMetros ?: 0f).toInt()
+                        val motivo = buildString {
+                            append(
+                                "Fuera del radio de la faena: $distancia m de distancia " +
+                                        "(máximo permitido: ${faena.radioMetros.toInt()} m)."
+                            )
+                            lectura.precisionMetros?.let {
+                                append(" Precisión GPS: ±${it.toInt()} m.")
+                            }
+                        }
+                        guardarEnRevision(
+                            usuarioId, fecha, inicioTurno, finTurno, registro, lat, lng,
+                            faena, codigoOperario, motivo
                         )
+                        _resultado.value = ResultadoMarca.enRevisionFueraDeFaena(
+                            distancia, faena.radioMetros.toInt()
+                        )
+                    }
+
+                    faena.requiereBaliza && !lectura.balizaDetectada -> {
+                        when (lectura.balizaEstado) {
+                            EstadoBaliza.SIN_PERMISO,
+                            EstadoBaliza.BLUETOOTH_APAGADO,
+                            EstadoBaliza.NO_SOPORTADO,
+                            EstadoBaliza.CONFIGURACION_INVALIDA,
+                            EstadoBaliza.ERROR -> {
+                                _resultado.value = ResultadoMarca.errorBaliza(
+                                    lectura.balizaMensaje
+                                        ?: "No se pudo validar la baliza BLE de la faena."
+                                )
+                                return@launch
+                            }
+
+                            else -> {
+                                val motivo = when (lectura.balizaEstado) {
+                                    EstadoBaliza.FUERA_DE_RANGO ->
+                                        "Baliza BLE fuera de rango: RSSI " +
+                                                "${lectura.balizaRssi ?: "?"} dBm " +
+                                                "(mínimo ${faena.balizaRssiMin} dBm)."
+
+                                    else ->
+                                        "No se detectó la baliza BLE configurada para la faena " +
+                                                "(UUID ${faena.balizaUuid})."
+                                }
+                                guardarEnRevision(
+                                    usuarioId, fecha, inicioTurno, finTurno, registro, lat, lng,
+                                    faena, codigoOperario, motivo
+                                )
+                                _resultado.value = ResultadoMarca.enRevisionBaliza(
+                                    lectura.balizaRssi,
+                                    faena.balizaRssiMin
+                                )
+                            }
+                        }
                     }
 
                     else -> {
                         val atrasada = registro.isAfter(inicioTurno.plusMinutes(TOLERANCIA_MINUTOS))
                         dao.upsert(
                             nuevaAsistencia(
+                                usuarioId,
                                 fecha,
                                 if (atrasada) EstadoAsistencia.ATRASADA else EstadoAsistencia.CUMPLIDA,
                                 inicioTurno, finTurno, registro, lat, lng
@@ -168,6 +255,7 @@ class AsistenciaViewModel(
                         )
                         _resultado.value = ResultadoMarca.aprobada(
                             hora = registro.format(FORMATO_HORA),
+                            rssi = if (faena.requiereBaliza) lectura.balizaRssi else null,
                             sinConexion = sinConexion,
                             atrasada = atrasada
                         )
@@ -185,7 +273,12 @@ class AsistenciaViewModel(
         marcando = true
         viewModelScope.launch {
             try {
-                val hoy = dao.getByFecha(fecha).lastOrNull {
+                val usuarioId = _usuarioId.value
+                if (usuarioId == null) {
+                    _resultado.value = ResultadoMarca.errorSesion()
+                    return@launch
+                }
+                val hoy = dao.getByFechaUsuario(usuarioId, fecha).lastOrNull {
                     it.estado == EstadoAsistencia.CUMPLIDA || it.estado == EstadoAsistencia.ATRASADA
                 }
                 if (hoy == null) {
@@ -206,17 +299,40 @@ class AsistenciaViewModel(
                     return@launch
                 }
                 if (lectura.simulada) {
-                    _resultado.value = ResultadoMarca.rechazadaPorFakeGps(lectura.dentroFaena)
+                    _resultado.value = ResultadoMarca.salidaRechazadaPorFakeGps(lectura.dentroFaena)
                     return@launch
                 }
                 if (!lectura.dentroFaena) {
-                    _resultado.value = ResultadoMarca.rechazadaFueraDeFaena((lectura.distanciaMetros ?: 0f).toInt())
+                    _resultado.value = ResultadoMarca.salidaRechazadaFueraDeFaena((lectura.distanciaMetros ?: 0f).toInt())
+                    return@launch
+                }
+                if (faena.requiereBaliza && !lectura.balizaDetectada) {
+                    val mensaje = when (lectura.balizaEstado) {
+                        EstadoBaliza.SIN_PERMISO,
+                        EstadoBaliza.BLUETOOTH_APAGADO,
+                        EstadoBaliza.NO_SOPORTADO,
+                        EstadoBaliza.CONFIGURACION_INVALIDA,
+                        EstadoBaliza.ERROR ->
+                            lectura.balizaMensaje
+                                ?: "No se pudo validar la baliza BLE de la faena."
+
+                        EstadoBaliza.FUERA_DE_RANGO ->
+                            "La baliza BLE está fuera de rango " +
+                                    "(${lectura.balizaRssi ?: "?"} dBm; " +
+                                    "mínimo ${faena.balizaRssiMin} dBm)."
+
+                        else -> "No se detectó la baliza BLE de la faena."
+                    }
+                    _resultado.value = ResultadoMarca.salidaRechazadaBaliza(mensaje)
                     return@launch
                 }
 
                 val salida = LocalTime.now().withSecond(0).withNano(0)
                 dao.upsert(hoy.copy(registroSalida = salida))
-                _resultado.value = ResultadoMarca.salidaRegistrada(salida.format(FORMATO_HORA))
+                _resultado.value = ResultadoMarca.salidaRegistrada(
+                    hora = salida.format(FORMATO_HORA),
+                    rssi = if (faena.requiereBaliza) lectura.balizaRssi else null
+                )
                 refrescarHoy(fecha)
             } finally {
                 marcando = false
@@ -224,11 +340,42 @@ class AsistenciaViewModel(
         }
     }
 
+    private suspend fun guardarEnRevision(
+        usuarioId: Long,
+        fecha: LocalDate,
+        inicioTurno: LocalTime,
+        finTurno: LocalTime,
+        registro: LocalTime,
+        lat: Double,
+        lng: Double,
+        faena: Faena,
+        codigoOperario: String,
+        motivo: String
+    ) {
+        val asistenciaId = dao.upsert(
+            nuevaAsistencia(
+                usuarioId, fecha, EstadoAsistencia.EN_REVISION,
+                inicioTurno, finTurno, registro, lat, lng
+            )
+        )
+        alertaDao?.upsert(com.js.smartvolt.asiste.model.admin.Alerta(
+            codigoOperario = codigoOperario,
+            tipoMarca = com.js.smartvolt.asiste.model.admin.TipoMarca.ENTRADA,
+            hora = registro,
+            faenaId = faena.id,
+            motivo = motivo,
+            estado = "EN_REVISION",
+            asistenciaId = asistenciaId
+        ))
+    }
+
     private suspend fun refrescarHoy(fecha: LocalDate) {
-        _asistenciaHoy.value = dao.getByFecha(fecha).lastOrNull()
+        val usuarioId = _usuarioId.value ?: return
+        _asistenciaHoy.value = dao.getByFechaUsuario(usuarioId, fecha).lastOrNull()
     }
 
     private fun nuevaAsistencia(
+        usuarioId: Long,
         fecha: LocalDate,
         estado: EstadoAsistencia,
         inicioTurno: LocalTime,
@@ -243,7 +390,8 @@ class AsistenciaViewModel(
         finTurno = finTurno,
         registro = registro,
         latitud = lat,
-        longitud = lng
+        longitud = lng,
+        usuarioId = usuarioId
     )
 
     private suspend fun leerPresencia(faena: Faena): PresenciaUi =
@@ -256,9 +404,37 @@ class AsistenciaViewModel(
                     distancia
                 )
                 val dentro = distancia[0] <= faena.radioMetros
-                val aviso = if (dentro && r.lectura.precisionMetros > faena.radioMetros) {
+                val avisoGps = if (dentro && r.lectura.precisionMetros > faena.radioMetros) {
                     "Tu GPS tiene baja precisión (±${r.lectura.precisionMetros.toInt()} m). Actívalo en modo preciso."
                 } else null
+
+                val lecturaBaliza = baliza?.buscar(faena) ?: ResultadoBaliza(
+                    EstadoBaliza.NO_CONFIGURADA,
+                    mensaje = "La faena no tiene una baliza BLE configurada."
+                )
+                val avisoBaliza = when (lecturaBaliza.estado) {
+                    EstadoBaliza.SIN_PERMISO ->
+                        "Concede el permiso de Dispositivos cercanos para validar la baliza BLE."
+
+                    EstadoBaliza.BLUETOOTH_APAGADO ->
+                        "Activa Bluetooth para validar la baliza BLE."
+
+                    EstadoBaliza.NO_SOPORTADO ->
+                        "Este teléfono no soporta Bluetooth LE."
+
+                    EstadoBaliza.CONFIGURACION_INVALIDA ->
+                        "La baliza BLE configurada no es válida."
+
+                    EstadoBaliza.NO_DETECTADA ->
+                        "No se detectó la baliza BLE. Puedes marcar y quedará en revisión."
+
+                    EstadoBaliza.FUERA_DE_RANGO ->
+                        "Baliza BLE fuera de rango (${lecturaBaliza.rssi ?: "?"} dBm). " +
+                                "Puedes marcar y quedará en revisión."
+
+                    EstadoBaliza.ERROR -> lecturaBaliza.mensaje
+                    else -> null
+                }
 
                 PresenciaUi(
                     latitud = r.lectura.latitud,
@@ -267,7 +443,12 @@ class AsistenciaViewModel(
                     distanciaMetros = distancia[0],
                     dentroFaena = dentro,
                     simulada = r.lectura.simulada,
-                    aviso = aviso
+                    balizaConfigurada = faena.requiereBaliza,
+                    balizaDetectada = lecturaBaliza.valida,
+                    balizaRssi = lecturaBaliza.rssi,
+                    balizaEstado = lecturaBaliza.estado,
+                    balizaMensaje = lecturaBaliza.mensaje,
+                    aviso = avisoGps ?: avisoBaliza
                 )
             }
             ResultadoUbicacion.SinPermiso ->
@@ -282,10 +463,11 @@ class AsistenciaViewModel(
 class AsistenciaViewModelFactory(
     private val dao: AsistenciaDAO,
     private val ubicacion: UbicacionProvider,
-    private val alertaDao: com.js.smartvolt.asiste.model.data.local.AlertaDao? = null
+    private val alertaDao: com.js.smartvolt.asiste.model.data.local.AlertaDao? = null,
+    private val baliza: BalizaProvider? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return AsistenciaViewModel(dao, ubicacion, alertaDao) as T
+        return AsistenciaViewModel(dao, ubicacion, alertaDao, baliza) as T
     }
 }
