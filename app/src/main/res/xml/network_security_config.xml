@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Permite tráfico HTTP (sin HTTPS) SOLO para las direcciones de desarrollo.
+    - 10.0.2.2  -> localhost de tu PC visto desde el emulador Android.
+    - 127.0.0.1 -> conexión por USB usando: adb reverse tcp:9001 tcp:9001
+    - localhost -> por si se usa desde el propio equipo.
+    - 192.168.1.50 -> ejemplo de IP LAN. Cámbiala por la IP real de tu PC
+                      si pruebas en un teléfono físico por WiFi.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+        <domain includeSubdomains="true">localhost</domain>
+        <!-- Reemplaza esta IP por la de tu PC (ipconfig) si usas teléfono físico -->
+        <domain includeSubdomains="true">192.168.1.50</domain>
+    </domain-config>
+</network-security-config>

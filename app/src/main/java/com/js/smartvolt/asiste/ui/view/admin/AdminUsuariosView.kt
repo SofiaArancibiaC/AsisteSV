@@ -15,14 +15,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.js.smartvolt.asiste.model.admin.Rol
 import com.js.smartvolt.asiste.model.admin.Usuario
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
-import com.js.smartvolt.asiste.model.data.local.sha256
 import com.js.smartvolt.asiste.ui.components.*
 import com.js.smartvolt.asiste.ui.theme.Medidas
-import com.js.smartvolt.asiste.viewmodel.FaenaViewModel
-import com.js.smartvolt.asiste.viewmodel.FaenaViewModelFactory
 import com.js.smartvolt.asiste.viewmodel.UsuarioViewModel
 import com.js.smartvolt.asiste.viewmodel.UsuarioViewModelFactory
 import kotlinx.coroutines.launch
@@ -152,95 +148,5 @@ fun AdminPerfilUsuarioView(
                 onBack()
             }
         }
-    }
-}
-
-// ---------------------------------------------------------------
-// Nuevo usuario
-// ---------------------------------------------------------------
-@Composable
-fun AdminNuevoUsuarioView(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val vm: UsuarioViewModel = viewModel(factory = UsuarioViewModelFactory(DatabaseProvider.getUsuarioDao(context)))
-    val faenaVm: FaenaViewModel = viewModel(factory = FaenaViewModelFactory(DatabaseProvider.getFaenaDao(context)))
-    val faenas by faenaVm.faenas.collectAsState()
-
-    var correo by remember { mutableStateOf("") }
-    var nombre by remember { mutableStateOf("") }
-    var faenaId by remember { mutableStateOf(0L) }
-    var rol by remember { mutableStateOf(Rol.OPERARIO) }
-
-    LaunchedEffect(faenas) {
-        if (faenaId == 0L && faenas.isNotEmpty()) faenaId = faenas.first().id
-    }
-
-    val correoValido = android.util.Patterns.EMAIL_ADDRESS.matcher(correo.trim()).matches()
-    val formularioValido = correoValido && nombre.isNotBlank() && faenaId != 0L
-    val faenaNombre = faenas.firstOrNull { it.id == faenaId }?.nombre ?: "Seleccionar"
-
-    PantallaAdmin("NUEVO USUARIO", onBack = onBack) {
-        Panel {
-            CampoTexto(
-                etiqueta = "Correo",
-                valor = correo,
-                onCambio = { correo = it },
-                error = if (correo.isNotBlank() && !correoValido) "Correo inválido" else null
-            )
-            Spacer(Modifier.height(Medidas.EspacioM))
-            CampoTexto("Nombre", nombre, { nombre = it })
-            Spacer(Modifier.height(Medidas.EspacioM))
-            CampoDropdown(
-                etiqueta = "Faena asignada",
-                valorActual = faenaNombre,
-                opciones = faenas,
-                textoOpcion = { it.nombre },
-                onSeleccion = { faenaId = it.id }
-            )
-        }
-
-        Spacer(Modifier.height(Medidas.EspacioM))
-
-        CampoDropdown(
-            etiqueta = "Rol",
-            valorActual = rol.name,
-            opciones = Rol.values().toList(),
-            textoOpcion = { it.name },
-            onSeleccion = { rol = it }
-        )
-
-        Spacer(Modifier.height(Medidas.EspacioM))
-
-        Text(
-            text = "La contraseña inicial será \"123456\".",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(Medidas.EspacioL))
-
-        BotonPrincipal("GUARDAR", enabled = formularioValido) {
-            vm.agregar(
-                Usuario(
-                    correo = correo.trim().lowercase(),
-                    nombre = nombre,
-                    passwordHash = sha256("123456"),
-                    codigo = "OP-${System.currentTimeMillis().toString().takeLast(3)}",
-                    rol = rol,
-                    faenaId = faenaId,
-                    activo = true
-                )
-            )
-            onBack()
-        }
-    }
-}
-
-// ---------------------------------------------------------------
-// Detalle operario (pendiente de implementar)
-// ---------------------------------------------------------------
-@Composable
-fun AdminDetalleOperarioView(codigo: String, onBack: () -> Unit) {
-    PantallaAdmin("DETALLE OPERARIO", codigo, onBack, scroll = false) {
-        PlaceholderCard("Día a día (placeholder)")
     }
 }

@@ -12,8 +12,8 @@ import com.js.smartvolt.asiste.model.data.local.AsistenciaDAO
 import com.js.smartvolt.asiste.model.data.local.BalizaProvider
 import com.js.smartvolt.asiste.model.data.local.EstadoBaliza
 import com.js.smartvolt.asiste.model.data.local.ResultadoBaliza
-import com.js.smartvolt.asiste.model.data.local.ResultadoUbicacion
-import com.js.smartvolt.asiste.model.data.local.UbicacionProvider
+import com.js.smartvolt.asiste.data.location.ResultadoUbicacion
+import com.js.smartvolt.asiste.data.location.UbicacionProvider
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
