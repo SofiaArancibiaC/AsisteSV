@@ -6,7 +6,7 @@
 
     <parent>
         <groupId>com.js.smartvolt</groupId>
-        <artifactId>asiste-backend</artifactId>
+        <artifactId>asiste-api</artifactId>
         <version>0.0.1-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
