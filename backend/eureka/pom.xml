@@ -56,7 +56,7 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <mainClass>com.js.smartvolt.eureka.Asiste-apiEurekaApplication</mainClass>
+                    <mainClass>com.js.smartvolt.eureka.AsisteApiEurekaApplication</mainClass>
                 </configuration>
             </plugin>
             <plugin>
