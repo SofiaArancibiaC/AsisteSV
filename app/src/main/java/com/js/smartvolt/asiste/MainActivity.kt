@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.data.remote.ApiResult
+import com.js.smartvolt.asiste.data.remote.repository.SyncRepository
 import com.js.smartvolt.asiste.data.repository.AuthRepository
 import com.js.smartvolt.asiste.model.admin.Rol
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
@@ -84,6 +86,32 @@ class MainActivity : FragmentActivity() {
 
                     codigoOperario = codigo
                     pantalla = if (SessionManager.rol == Rol.ADMIN) "admin" else "inicio"
+
+                    // Sincronizar con el backend sin bloquear la navegación.
+                    // La app sigue funcionando con Room aunque falle.
+                    lifecycleScope.launch {
+                        val sync = SyncRepository(
+                            usuarioDao = DatabaseProvider.getUsuarioDao(context),
+                            faenaDao = DatabaseProvider.getFaenaDao(context),
+                            asistenciaDao = DatabaseProvider.getAsistenciaDao(context),
+                            alertaDao = DatabaseProvider.getAlertaDao(context),
+                            turnoDao = DatabaseProvider.getTurnoDao(context),
+                            horaExtraDao = DatabaseProvider.getHoraExtraDao(context)
+                        )
+                        when (val r = sync.descargarTodo()) {
+                            is ApiResult.Ok -> Toast.makeText(
+                                context,
+                                "Datos sincronizados",
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            is ApiResult.Error -> Toast.makeText(
+                                context,
+                                "Sin conexión: ${r.mensaje}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
 
                     if (
                         codigo != null &&

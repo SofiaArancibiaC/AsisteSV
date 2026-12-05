@@ -59,6 +59,7 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- Eureka/OpenFeign desactivados temporalmente para pruebas locales (incompatibilidad de versiones)
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
@@ -68,7 +69,7 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
-
+        -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -114,18 +115,17 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Cliente Eureka: registro y descubrimiento de este microservicio -->
+        <!-- Cliente Eureka/OpenFeign desactivados temporalmente para pruebas locales
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
-        <!-- OpenFeign: cliente HTTP declarativo para comunicacion entre microservicios -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
-
+        -->
         <!-- Spring Boot DevTools: recarga automatica en desarrollo -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -149,7 +149,7 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <mainClass>com.js.smartvolt.asiste-api.Asiste-apiAsiste-apiApplication</mainClass>
+                    <mainClass>com.js.smartvolt.asiste_api.AsisteApiAsisteApiApplication</mainClass>
                 </configuration>
             </plugin>
 

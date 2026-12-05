@@ -17,14 +17,15 @@ spring:
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
 
-eureka:
-  client:
-    register-with-eureka: true
-    fetch-registry: true
-    service-url:
-      defaultZone: http://localhost:8761/eureka
-  instance:
-    prefer-ip-address: true
-    instance-id: "${spring.application.name}:${random.value}"
-    lease-renewal-interval-in-seconds: 15
-    lease-expiration-duration-in-seconds: 60
+# Eureka desactivado temporalmente para pruebas locales
+# eureka:
+#   client:
+#     register-with-eureka: true
+#     fetch-registry: true
+#     service-url:
+#       defaultZone: http://localhost:8761/eureka
+#   instance:
+#     prefer-ip-address: true
+#     instance-id: "${spring.application.name}:${random.value}"
+#     lease-renewal-interval-in-seconds: 15
+#     lease-expiration-duration-in-seconds: 60
