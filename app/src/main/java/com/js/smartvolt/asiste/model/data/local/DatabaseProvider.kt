@@ -31,12 +31,8 @@ object DatabaseProvider {
         }
     }
 
-    private val MIGRACION_9_10 = object : Migration(9, 10) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL("ALTER TABLE usuario ADD COLUMN preguntaSeguridad TEXT NOT NULL DEFAULT ''")
-            db.execSQL("ALTER TABLE usuario ADD COLUMN respuestaSeguridadHash TEXT NOT NULL DEFAULT ''")
-        }
-    }
+    // 9 -> 10 y 10 -> 11 se generan automáticamente con @AutoMigration
+    // a partir de los schemas exportados en app/schemas.
 
     private fun database(context: Context): AppDatabase {
         if (db == null) {
@@ -45,7 +41,7 @@ object DatabaseProvider {
                 AppDatabase::class.java,
                 "asiste.db"
             )
-                .addMigrations(MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9, MIGRACION_9_10)
+                .addMigrations(MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9)
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .build()

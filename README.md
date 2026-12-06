@@ -87,7 +87,7 @@ La app funciona **de forma local** (base de datos Room en el dispositivo), por l
 | Mapas | osmdroid `6.1.20` (OpenStreetMap) |
 | Calendario | [kizitonwose/Calendar](https://github.com/kizitonwose/Calendar) (Compose) |
 | Biometría | `androidx.biometric` `1.1.0` (dependencia y permiso declarados) |
-| Build | Gradle `9.6.0`, JDK 25 |
+| Build | Gradle `9.6.0`, JDK 21 LTS |
 | SDK Android | `minSdk 26` · `targetSdk 37` |
 
 ## Arquitectura
@@ -152,7 +152,7 @@ Base de datos Room `asiste.db` (versión 6), con estas entidades:
 ## Requisitos
 
 - **Android Studio** reciente (con soporte para AGP/Gradle 9.x).
-- **JDK 25** (se puede usar el JBR incluido en Android Studio).
+- **JDK 21 LTS** (Gradle lo descarga automáticamente según `gradle/gradle-daemon-jvm.properties`).
 - **Android SDK** con API 37 instalada.
 - Dispositivo o emulador con **Android 8.0 (API 26)** o superior.
 - Para probar la marca de asistencia: un dispositivo con **GPS** (en emulador se puede fijar la ubicación manualmente).

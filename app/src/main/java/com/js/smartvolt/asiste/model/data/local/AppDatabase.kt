@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -22,7 +23,11 @@ import com.js.smartvolt.asiste.model.admin.Usuario
         RecuperarUsuario::class
     ],
     version = 11,
-    exportSchema = true
+    exportSchema = true,
+    autoMigrations = [
+        AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11)
+    ]
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
