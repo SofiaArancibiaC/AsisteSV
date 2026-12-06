@@ -1,4 +1,4 @@
-package com.js.smartvolt.asiste.ui.view.admin
+﻿package com.js.smartvolt.asiste.ui.view.admin
 
 import com.js.smartvolt.asiste.ui.components.*
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -17,7 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.data.remote.ApiResult
+import com.js.smartvolt.asiste.data.remote.repository.SyncRepository
 import com.js.smartvolt.asiste.model.EstadoAsistencia
 import com.js.smartvolt.asiste.model.admin.Rol
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
@@ -25,6 +29,7 @@ import com.js.smartvolt.asiste.session.SessionManager
 import com.js.smartvolt.asiste.viewmodel.FaenaViewModel
 import com.js.smartvolt.asiste.viewmodel.FaenaViewModelFactory
 import com.js.smartvolt.asiste.viewmodel.UsuarioViewModelFactory
+import kotlinx.coroutines.launch
 import java.time.Instant
 
 import java.time.LocalDate
@@ -93,6 +98,18 @@ fun AdminPanelView(
         ?: "Todas las faenas"
     val codigoAdmin = SessionManager.codigo ?: "ADMIN"
     val actualizado = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+    val scope = rememberCoroutineScope()
+    var sincronizando by remember { mutableStateOf(false) }
+    val sync = remember {
+        SyncRepository(
+            DatabaseProvider.getUsuarioDao(context),
+            DatabaseProvider.getFaenaDao(context),
+            DatabaseProvider.getAsistenciaDao(context),
+            DatabaseProvider.getAlertaDao(context),
+            DatabaseProvider.getTurnoDao(context),
+            DatabaseProvider.getHoraExtraDao(context)
+        )
+    }
 
     if (mostrarSelector) {
         // El DatePicker trabaja con milisegundos en UTC
@@ -126,6 +143,24 @@ fun AdminPanelView(
     }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
         AdminHeader("PANEL ADMINISTRADOR", "$codigoAdmin · Actualizado $actualizado")
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(
+                onClick = {
+                    if (!sincronizando) {
+                        scope.launch {
+                            sincronizando = true
+                            when (val r = sync.descargarTodo()) {
+                                is ApiResult.Ok -> Toast.makeText(context, "Datos sincronizados", Toast.LENGTH_SHORT).show()
+                                is ApiResult.Error -> Toast.makeText(context, "Sin conexión: ${r.mensaje}", Toast.LENGTH_LONG).show()
+                            }
+                            sincronizando = false
+                        }
+                    }
+                },
+                enabled = !sincronizando
+            ) { Text(if (sincronizando) "Sincronizando..." else "Sincronizar") }
+        }
 
         Row(
             Modifier.fillMaxWidth(),
