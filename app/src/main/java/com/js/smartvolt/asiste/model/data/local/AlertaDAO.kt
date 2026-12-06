@@ -2,10 +2,9 @@ package com.js.smartvolt.asiste.model.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.js.smartvolt.asiste.model.admin.Alerta
 import com.js.smartvolt.asiste.model.admin.AlertaConFaena
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +20,7 @@ interface AlertaDao {
     @Query("SELECT * FROM alerta WHERE faenaId = :faenaId")
     fun getByFaena(faenaId: Long): Flow<List<Alerta>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(entity: Alerta): Long
 
     @Delete

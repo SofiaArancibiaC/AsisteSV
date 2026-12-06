@@ -33,6 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.data.remote.ApiResult
+import com.js.smartvolt.asiste.data.remote.mapper.toEntity
+import com.js.smartvolt.asiste.data.remote.repository.SyncRepository
 import com.js.smartvolt.asiste.model.EstadoAsistencia
 import com.js.smartvolt.asiste.model.RecuperarUsuario
 import com.js.smartvolt.asiste.model.admin.Rol
@@ -538,12 +541,23 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
     val faenaVm: FaenaViewModel = viewModel(factory = FaenaViewModelFactory(faenaDao))
     val faenas by faenaVm.faenas.collectAsState()
     val scope = rememberCoroutineScope()
+    val sync = remember {
+        SyncRepository(
+            DatabaseProvider.getUsuarioDao(context),
+            DatabaseProvider.getFaenaDao(context),
+            DatabaseProvider.getAsistenciaDao(context),
+            DatabaseProvider.getAlertaDao(context),
+            DatabaseProvider.getTurnoDao(context),
+            DatabaseProvider.getHoraExtraDao(context)
+        )
+    }
 
     var correo by remember { mutableStateOf("") }
     var nombre by remember { mutableStateOf("") }
     var clave by remember { mutableStateOf("") }
     var confirmarClave by remember { mutableStateOf("") }
     var errorGuardar by remember { mutableStateOf<String?>(null) }
+    var guardando by remember { mutableStateOf(false) }
     var selectedFaenaId by remember { mutableStateOf(0L) }
     var expanded by remember { mutableStateOf(false) }
     var selectedRol by remember { mutableStateOf(Rol.OPERARIO) }
@@ -559,7 +573,8 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
     val clavesCoinciden = clave == confirmarClave
     val formularioValido = correoValido && nombre.isNotBlank() && selectedFaenaId != 0L &&
             claveValida && clavesCoinciden
-    val selectedName = faenas.firstOrNull { it.id == selectedFaenaId }?.nombre ?: "Seleccionar"
+    val nombreFaenaSeleccionada = faenas.firstOrNull { it.id == selectedFaenaId }?.nombre
+    val selectedName = nombreFaenaSeleccionada ?: "Seleccionar"
 
     Column(
         Modifier
@@ -694,8 +709,11 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
 
         Spacer(Modifier.height(Medidas.EspacioL))
 
-        BotonPrincipal("GUARDAR", enabled = formularioValido) {
-            if (formularioValido) {
+        BotonPrincipal(
+            texto = if (guardando) "GUARDANDO..." else "GUARDAR",
+            enabled = formularioValido && !guardando
+        ) {
+            if (formularioValido && !guardando) {
                 val correoNormalizado = correo.trim().lowercase()
                 val prefijo = when (selectedRol) {
                     Rol.ADMIN -> "ADMIN"
@@ -703,20 +721,22 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
                     Rol.OPERARIO -> "OP"
                 }
                 scope.launch {
-                    if (dao.existeCorreo(correoNormalizado) > 0) {
-                        errorGuardar = "Ya existe un usuario con ese correo."
-                        return@launch
-                    }
-                    var codigo: String
-                    do {
-                        codigo = "$prefijo-" + UUID.randomUUID().toString()
-                            .replace("-", "")
-                            .take(6)
-                            .uppercase()
-                    } while (dao.getByCodigo(codigo) != null)
-                    val hash = withContext(Dispatchers.Default) { PasswordHasher.hash(clave) }
-                    dao.insertar(
-                        Usuario(
+                    guardando = true
+                    try {
+                        errorGuardar = null
+                        if (dao.existeCorreo(correoNormalizado) > 0) {
+                            errorGuardar = "Ya existe un usuario con ese correo."
+                            return@launch
+                        }
+                        var codigo: String
+                        do {
+                            codigo = "$prefijo-" + UUID.randomUUID().toString()
+                                .replace("-", "")
+                                .take(6)
+                                .uppercase()
+                        } while (dao.getByCodigo(codigo) != null)
+                        val hash = withContext(Dispatchers.Default) { PasswordHasher.hash(clave) }
+                        val nuevo = Usuario(
                             correo = correoNormalizado,
                             nombre = nombre.trim(),
                             passwordHash = hash,
@@ -725,8 +745,50 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
                             faenaId = selectedFaenaId,
                             activo = true
                         )
-                    )
-                    onBack()
+
+                        when (val envio = sync.crearUsuarioEnServidor(nuevo)) {
+                            is ApiResult.Ok -> {
+                                dao.insertar(envio.data.toEntity(passwordHashLocal = hash))
+                                Toast.makeText(
+                                    context,
+                                    "Usuario guardado en el servidor.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onBack()
+                            }
+
+                            is ApiResult.Error -> {
+                                if (envio.codigo == 400) {
+                                    // El servidor rechazó los datos (correo o código duplicado, etc.).
+                                    errorGuardar = "El servidor rechazó el usuario: ${envio.mensaje}"
+                                } else {
+                                    // Sin conexión o error temporal: queda guardado en el teléfono
+                                    // con id negativo y se sube en la próxima sincronización.
+                                    // La faena pudo haber cambiado de id al subirse al backend.
+                                    val faenaLocal = nombreFaenaSeleccionada
+                                        ?.let { faenaDao.getByNombre(it) }
+                                        ?: faenaDao.getByIdOnce(selectedFaenaId)
+                                    dao.insertar(
+                                        nuevo.copy(
+                                            id = -System.currentTimeMillis(),
+                                            faenaId = faenaLocal?.id ?: selectedFaenaId
+                                        )
+                                    )
+                                    Toast.makeText(
+                                        context,
+                                        "Guardado en el teléfono. Se enviará al servidor al recuperar la conexión.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    onBack()
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        errorGuardar =
+                            "No se pudo guardar el usuario: ${e.message ?: "error desconocido"}"
+                    } finally {
+                        guardando = false
+                    }
                 }
             }
         }

@@ -2,9 +2,8 @@ package com.js.smartvolt.asiste.model.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.js.smartvolt.asiste.model.admin.HoraExtra
 import kotlinx.coroutines.flow.Flow
 
@@ -19,7 +18,7 @@ interface HoraExtraDao {
     @Query("SELECT * FROM hora_extra WHERE estado = :estado")
     fun getByEstado(estado: String): Flow<List<HoraExtra>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(entity: HoraExtra): Long
 
     @Delete

@@ -1,9 +1,8 @@
 package com.js.smartvolt.asiste.model.data.local
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.js.smartvolt.asiste.model.Asistencia
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -31,7 +30,7 @@ interface AsistenciaDAO {
     @Query("SELECT * FROM asistencia WHERE usuarioId = :usuarioId ORDER BY fecha DESC, id DESC")
     fun getAllByUsuario(usuarioId: Long): Flow<List<Asistencia>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(entity: Asistencia): Long
 
     @Query("DELETE FROM asistencia WHERE id = :id")

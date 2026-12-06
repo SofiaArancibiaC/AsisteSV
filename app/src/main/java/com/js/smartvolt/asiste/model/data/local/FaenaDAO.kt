@@ -2,9 +2,8 @@ package com.js.smartvolt.asiste.model.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.js.smartvolt.asiste.model.admin.Faena
 import kotlinx.coroutines.flow.Flow
 
@@ -19,7 +18,15 @@ interface FaenaDao {
     @Query("SELECT * FROM faena WHERE id = :id")
     suspend fun getByIdOnce(id: Long): Faena?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Query("SELECT * FROM faena WHERE nombre = :nombre LIMIT 1")
+    suspend fun getByNombre(nombre: String): Faena?
+
+    @Query("UPDATE faena SET id = :nuevoId WHERE id = :anteriorId")
+    suspend fun cambiarId(anteriorId: Long, nuevoId: Long)
+
+    // @Upsert hace INSERT ... ON CONFLICT DO UPDATE: no borra la fila existente,
+    // por lo que no dispara los ON DELETE CASCADE de usuarios/alertas.
+    @Upsert
     suspend fun upsert(entity: Faena): Long
 
     @Delete
