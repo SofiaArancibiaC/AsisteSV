@@ -16,6 +16,12 @@ import org.osmdroid.config.Configuration
 class AsisteApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * Scope ligado al proceso (no a la Activity). Se usa para tareas de
+     * sincronización que deben sobrevivir a una rotación o recreación de la UI.
+     */
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     override fun onCreate() {
         super.onCreate()
 

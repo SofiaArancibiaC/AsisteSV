@@ -144,7 +144,12 @@ fun AdminPerfilUsuarioView(
             }
             Spacer(Modifier.height(10.dp))
             BotonPrincipal("ELIMINAR USUARIO") {
-                scope.launch { dao.getByCodigo(codigo)?.let { dao.delete(it) } }
+                scope.launch {
+                    dao.getByCodigo(codigo)?.let {
+                        if (it.idRemoto == null) dao.delete(it)
+                        else dao.insertar(it.copy(eliminado = true, pendiente = true))
+                    }
+                }
                 onBack()
             }
         }

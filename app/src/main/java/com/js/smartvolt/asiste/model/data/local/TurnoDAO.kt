@@ -9,13 +9,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TurnoDAO {
-    @Query("SELECT * FROM turno WHERE usuarioId = :usuarioId")
+    @Query("SELECT * FROM turno WHERE usuarioId = :usuarioId AND eliminado = 0")
     fun getByUsuario(usuarioId: Long): Flow<List<Turno>>
 
-    @Query("SELECT * FROM turno")
+    @Query("SELECT * FROM turno WHERE eliminado = 0")
     fun getAll(): Flow<List<Turno>>
 
-    @Query("SELECT * FROM turno WHERE usuarioId = :usuarioId AND dia = :dia")
+    @Query("SELECT * FROM turno WHERE usuarioId = :usuarioId AND dia = :dia AND eliminado = 0")
     fun getByUsuarioYDia(usuarioId: Long, dia: String): Flow<Turno?>
 
     @Upsert
@@ -29,4 +29,17 @@ interface TurnoDAO {
 
     @Query("DELETE FROM turno WHERE usuarioId = :usuarioId")
     suspend fun deleteByUsuario(usuarioId: Long)
+
+    // -------------------- Sincronización --------------------
+    @Query("SELECT * FROM turno WHERE pendiente = 1")
+    suspend fun getPendientes(): List<Turno>
+
+    @Query("SELECT * FROM turno WHERE idRemoto = :idRemoto LIMIT 1")
+    suspend fun getByIdRemoto(idRemoto: Long): Turno?
+
+    @Query("UPDATE turno SET idRemoto = :idRemoto, pendiente = 0 WHERE id = :id")
+    suspend fun marcarSincronizado(id: Long, idRemoto: Long)
+
+    @Query("DELETE FROM turno WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

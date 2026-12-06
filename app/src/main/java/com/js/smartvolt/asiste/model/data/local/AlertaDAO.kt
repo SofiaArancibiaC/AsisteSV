@@ -29,4 +29,17 @@ interface AlertaDao {
     @Transaction
     @Query("SELECT * FROM alerta ORDER BY id DESC")
     fun getAlertasConFaena(): Flow<List<AlertaConFaena>>
+
+    // -------------------- Sincronización --------------------
+    @Query("SELECT * FROM alerta WHERE pendiente = 1")
+    suspend fun getPendientes(): List<Alerta>
+
+    @Query("SELECT * FROM alerta WHERE idRemoto = :idRemoto LIMIT 1")
+    suspend fun getByIdRemoto(idRemoto: Long): Alerta?
+
+    @Query("UPDATE alerta SET idRemoto = :idRemoto, pendiente = 0 WHERE id = :id")
+    suspend fun marcarSincronizado(id: Long, idRemoto: Long)
+
+    @Query("DELETE FROM alerta WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

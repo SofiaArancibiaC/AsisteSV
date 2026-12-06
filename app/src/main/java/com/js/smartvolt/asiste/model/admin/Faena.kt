@@ -22,7 +22,10 @@ data class Faena(
     @ColumnInfo(defaultValue = "''") val balizaUuid: String = "",
     val balizaMajor: Int? = null,
     val balizaMinor: Int? = null,
-    @ColumnInfo(defaultValue = "-75") val balizaRssiMin: Int = -75
+    @ColumnInfo(defaultValue = "-75") val balizaRssiMin: Int = -75,
+    val idRemoto: Long? = null,
+    @ColumnInfo(defaultValue = "0") val pendiente: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val eliminado: Boolean = false
 ) {
     /** La faena exige acercarse a una baliza BLE configurada. */
     val requiereBaliza: Boolean get() = balizaUuid.isNotBlank()

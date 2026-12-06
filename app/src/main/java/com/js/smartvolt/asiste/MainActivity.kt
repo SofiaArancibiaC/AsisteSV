@@ -88,8 +88,10 @@ class MainActivity : FragmentActivity() {
                     pantalla = if (SessionManager.rol == Rol.ADMIN) "admin" else "inicio"
 
                     // Sincronizar con el backend sin bloquear la navegación.
-                    // La app sigue funcionando con Room aunque falle.
-                    lifecycleScope.launch {
+                    // Se usa el scope de la Application para que la rotación o la
+                    // recreación de la Activity no cancele la sincronización.
+                    val appScope = (application as AsisteApp).applicationScope
+                    appScope.launch {
                         val sync = SyncRepository(
                             usuarioDao = DatabaseProvider.getUsuarioDao(context),
                             faenaDao = DatabaseProvider.getFaenaDao(context),
@@ -98,7 +100,7 @@ class MainActivity : FragmentActivity() {
                             turnoDao = DatabaseProvider.getTurnoDao(context),
                             horaExtraDao = DatabaseProvider.getHoraExtraDao(context)
                         )
-                        when (val r = sync.descargarTodo()) {
+                        when (val r = sync.sincronizar()) {
                             is ApiResult.Ok -> Toast.makeText(
                                 context,
                                 "Datos sincronizados",
@@ -107,7 +109,7 @@ class MainActivity : FragmentActivity() {
 
                             is ApiResult.Error -> Toast.makeText(
                                 context,
-                                "Sin conexión: ${r.mensaje}",
+                                "No se pudo sincronizar: ${r.mensaje}",
                                 Toast.LENGTH_LONG
                             ).show()
                         }

@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model.admin
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -28,6 +29,9 @@ data class Turno(
     val dia: LocalDate,
     val activo: Boolean,
     val horario: LocalTime,
-    val horarioFin: LocalTime? = null
+    val horarioFin: LocalTime? = null,
+    val idRemoto: Long? = null,
+    @ColumnInfo(defaultValue = "0") val pendiente: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val eliminado: Boolean = false
 
 )

@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model.admin
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -41,5 +42,7 @@ data class Alerta(
     val faenaId: Long,
     val motivo: String,           // detalle del motivo de la revisión
     val estado: String,           // "EN_REVISION", "VALIDADA" o "RECHAZADA"
-    val asistenciaId: Long? = null // vínculo con la marca que originó la alerta
+    val asistenciaId: Long? = null, // vínculo con la marca que originó la alerta
+    val idRemoto: Long? = null,
+    @ColumnInfo(defaultValue = "0") val pendiente: Boolean = false
 )

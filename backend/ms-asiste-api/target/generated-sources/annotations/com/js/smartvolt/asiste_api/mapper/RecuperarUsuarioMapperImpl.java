@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-12-05T16:50:19-0300",
-    comments = "version: 1.5.5.Final, compiler: javac, environment: Java 21.0.11 (Eclipse Adoptium)"
+    date = "2026-12-06T13:03:00-0300",
+    comments = "version: 1.5.5.Final, compiler: javac, environment: Java 25.0.3 (JetBrains s.r.o.)"
 )
 @Component
 public class RecuperarUsuarioMapperImpl implements RecuperarUsuarioMapper {

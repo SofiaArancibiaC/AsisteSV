@@ -2,6 +2,7 @@ package com.js.smartvolt.asiste_api.mapper;
 
 import com.js.smartvolt.asiste_api.dto.request.UsuarioRequest;
 import com.js.smartvolt.asiste_api.dto.response.UsuarioResponse;
+import com.js.smartvolt.asiste_api.model.Faena;
 import com.js.smartvolt.asiste_api.model.Rol;
 import com.js.smartvolt.asiste_api.model.Usuario;
 import javax.annotation.processing.Generated;
@@ -9,8 +10,8 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-12-05T16:50:19-0300",
-    comments = "version: 1.5.5.Final, compiler: javac, environment: Java 21.0.11 (Eclipse Adoptium)"
+    date = "2026-12-06T13:03:00-0300",
+    comments = "version: 1.5.5.Final, compiler: javac, environment: Java 25.0.3 (JetBrains s.r.o.)"
 )
 @Component
 public class UsuarioMapperImpl implements UsuarioMapper {
@@ -41,6 +42,7 @@ public class UsuarioMapperImpl implements UsuarioMapper {
             return null;
         }
 
+        Long faenaId = null;
         Long id = null;
         String correo = null;
         String nombre = null;
@@ -49,6 +51,7 @@ public class UsuarioMapperImpl implements UsuarioMapper {
         Boolean activo = null;
         String preguntaSeguridad = null;
 
+        faenaId = entityFaenaId( entity );
         id = entity.getId();
         correo = entity.getCorreo();
         nombre = entity.getNombre();
@@ -57,10 +60,23 @@ public class UsuarioMapperImpl implements UsuarioMapper {
         activo = entity.getActivo();
         preguntaSeguridad = entity.getPreguntaSeguridad();
 
-        Long faenaId = null;
-
         UsuarioResponse usuarioResponse = new UsuarioResponse( id, correo, nombre, codigo, rol, faenaId, activo, preguntaSeguridad );
 
         return usuarioResponse;
+    }
+
+    private Long entityFaenaId(Usuario usuario) {
+        if ( usuario == null ) {
+            return null;
+        }
+        Faena faena = usuario.getFaena();
+        if ( faena == null ) {
+            return null;
+        }
+        Long id = faena.getId();
+        if ( id == null ) {
+            return null;
+        }
+        return id;
     }
 }

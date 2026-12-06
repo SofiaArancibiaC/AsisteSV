@@ -9,6 +9,8 @@ public record AsistenciaRequest(
     EstadoAsistencia estado,
     LocalTime inicioTurno,
     LocalTime finTurno,
+    LocalTime registro,
+    LocalTime registroSalida,
     Double latitud,
     Double longitud,
     Long usuarioId

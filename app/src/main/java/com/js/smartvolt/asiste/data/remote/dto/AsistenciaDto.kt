@@ -17,6 +17,8 @@ data class AsistenciaRequestDto(
     val estado: String,
     val inicioTurno: String,
     val finTurno: String? = null,
+    val registro: String? = null,
+    val registroSalida: String? = null,
     val latitud: Double? = null,
     val longitud: Double? = null,
     val usuarioId: Long? = null)

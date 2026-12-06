@@ -12,7 +12,8 @@
         <domain includeSubdomains="true">10.0.2.2</domain>
         <domain includeSubdomains="true">127.0.0.1</domain>
         <domain includeSubdomains="true">localhost</domain>
-        <!-- Reemplaza esta IP por la de tu PC (ipconfig) si usas teléfono físico -->
+        <!-- IP LAN actual de la PC de desarrollo (ipconfig) -->
+        <domain includeSubdomains="true">192.168.100.15</domain>
         <domain includeSubdomains="true">192.168.1.50</domain>
     </domain-config>
 </network-security-config>

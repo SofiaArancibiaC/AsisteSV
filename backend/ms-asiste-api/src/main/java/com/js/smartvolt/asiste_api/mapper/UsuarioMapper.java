@@ -16,5 +16,6 @@ public interface UsuarioMapper {
     @Mapping(target = "faena", ignore = true)
     Usuario requestToEntity(UsuarioRequest request);
 
+    @Mapping(target = "faenaId", source = "faena.id")
     UsuarioResponse entityToResponse(Usuario entity);
 }

@@ -427,7 +427,10 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
                         balizaUuid = uuidNormalizado.orEmpty().uppercase(Locale.ROOT),
                         balizaMajor = if (uuidNormalizado == null) null else majorValor,
                         balizaMinor = if (uuidNormalizado == null) null else minorValor,
-                        balizaRssiMin = rssiValor ?: -75
+                        balizaRssiMin = rssiValor ?: -75,
+                        idRemoto = original?.idRemoto,
+                        pendiente = true,
+                        eliminado = false
                     )
                     scope.launch {
                         faenaDao.upsert(faena)
@@ -486,7 +489,11 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
                                         "No se puede eliminar: tiene $usuarios usuario(s) y " +
                                                 "$alertas alerta(s) asociadas."
                                 } else {
-                                    faenaDao.delete(faena)
+                                    if (faena.idRemoto == null) {
+                                        faenaDao.delete(faena)
+                                    } else {
+                                        faenaDao.upsert(faena.copy(eliminado = true, pendiente = true))
+                                    }
                                     onBack()
                                 }
                             }

@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model.admin
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -30,6 +31,9 @@ data class HoraExtra(
     val horas: Double,
     val motivo: String,
     val estado: EstadoHorasExtras,
-    val nota: String
+    val nota: String,
+    val idRemoto: Long? = null,
+    @ColumnInfo(defaultValue = "0") val pendiente: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val eliminado: Boolean = false
 
 )

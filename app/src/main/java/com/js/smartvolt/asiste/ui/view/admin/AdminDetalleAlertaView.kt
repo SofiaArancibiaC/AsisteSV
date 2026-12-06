@@ -227,11 +227,11 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
                 onClick = {
                     alerta?.let { a ->
                         scope.launch {
-                            alertaDao.upsert(a.copy(estado = "RECHAZADA"))
+                            alertaDao.upsert(a.copy(estado = "RECHAZADA", pendiente = true))
                             a.asistenciaId?.let { id ->
                                 asistenciaDao.getById(id)?.let { asistencia ->
                                     asistenciaDao.upsert(
-                                        asistencia.copy(estado = EstadoAsistencia.RECHAZADA)
+                                        asistencia.copy(estado = EstadoAsistencia.RECHAZADA, pendiente = true)
                                     )
                                 }
                             }
@@ -259,7 +259,7 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
                 onClick = {
                     alerta?.let { a ->
                         scope.launch {
-                            alertaDao.upsert(a.copy(estado = "VALIDADA"))
+                            alertaDao.upsert(a.copy(estado = "VALIDADA", pendiente = true))
                             a.asistenciaId?.let { id ->
                                 asistenciaDao.getById(id)?.let { asistencia ->
                                     val atrasada = asistencia.registro?.isAfter(
@@ -268,7 +268,8 @@ fun AdminDetalleAlertaView(id: String, onBack: () -> Unit) {
                                     asistenciaDao.upsert(
                                         asistencia.copy(
                                             estado = if (atrasada) EstadoAsistencia.ATRASADA
-                                            else EstadoAsistencia.CUMPLIDA
+                                            else EstadoAsistencia.CUMPLIDA,
+                                            pendiente = true
                                         )
                                     )
                                 }

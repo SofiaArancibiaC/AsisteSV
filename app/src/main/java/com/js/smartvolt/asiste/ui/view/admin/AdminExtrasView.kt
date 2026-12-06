@@ -758,12 +758,9 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
                             }
 
                             is ApiResult.Error -> {
-                                if (envio.codigo == 400) {
-                                    // El servidor rechazó los datos (correo o código duplicado, etc.).
-                                    errorGuardar = "El servidor rechazó el usuario: ${envio.mensaje}"
-                                } else {
-                                    // Sin conexión o error temporal: queda guardado en el teléfono
-                                    // con id negativo y se sube en la próxima sincronización.
+                                if (envio.codigo == null) {
+                                    // Sin conexión: queda guardado en el teléfono con id negativo
+                                    // y se sube en la próxima sincronización.
                                     // La faena pudo haber cambiado de id al subirse al backend.
                                     val faenaLocal = nombreFaenaSeleccionada
                                         ?.let { faenaDao.getByNombre(it) }
@@ -771,7 +768,8 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
                                     dao.insertar(
                                         nuevo.copy(
                                             id = -System.currentTimeMillis(),
-                                            faenaId = faenaLocal?.id ?: selectedFaenaId
+                                            faenaId = faenaLocal?.id ?: selectedFaenaId,
+                                            pendiente = true
                                         )
                                     )
                                     Toast.makeText(
@@ -780,6 +778,11 @@ fun AdminNuevoUsuarioView(onBack: () -> Unit) {
                                         Toast.LENGTH_LONG
                                     ).show()
                                     onBack()
+                                } else {
+                                    // El servidor respondió con un error (400, 500, etc.).
+                                    // No se guarda en Room para no ocultar el problema.
+                                    errorGuardar =
+                                        "El servidor rechazó el usuario (${envio.codigo}): ${envio.mensaje}"
                                 }
                             }
                         }
@@ -926,7 +929,8 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
                             dia = java.time.LocalDate.parse(dia),
                             activo = activo,
                             horario = java.time.LocalTime.parse(horario),
-                            horarioFin = java.time.LocalTime.parse(horarioFin)
+                            horarioFin = java.time.LocalTime.parse(horarioFin),
+                            pendiente = true
                         )
                     )
                 }
@@ -968,7 +972,15 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
                             )
                         }
                         BadgeEstado(if (t.activo) "Activo" else "Inactivo", colorTurno)
-                        IconButton(onClick = { scope.launch { turnoDao.delete(t) } }) {
+                        IconButton(onClick = {
+                            scope.launch {
+                                if (t.idRemoto == null) {
+                                    turnoDao.delete(t)
+                                } else {
+                                    turnoDao.upsert(t.copy(eliminado = true, pendiente = true))
+                                }
+                            }
+                        }) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = "Eliminar turno",
@@ -1187,7 +1199,8 @@ fun AdminHorasExtraView(codigo: String, onBack: () -> Unit) {
                             horas = horas.toDoubleOrNull() ?: 0.0,
                             motivo = motivo,
                             estado = estado,
-                            nota = nota
+                            nota = nota,
+                            pendiente = true
                         )
                     )
                 }
@@ -1245,19 +1258,27 @@ fun AdminHorasExtraView(codigo: String, onBack: () -> Unit) {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = {
                                     scope.launch {
-                                        horaExtraDao.upsert(h.copy(estado = EstadoHorasExtras.APROBADO))
+                                        horaExtraDao.upsert(h.copy(estado = EstadoHorasExtras.APROBADO, pendiente = true))
                                     }
                                 }) { Text("Aprobar") }
                                 TextButton(onClick = {
                                     scope.launch {
-                                        horaExtraDao.upsert(h.copy(estado = EstadoHorasExtras.RECHAZADO))
+                                        horaExtraDao.upsert(h.copy(estado = EstadoHorasExtras.RECHAZADO, pendiente = true))
                                     }
                                 }) { Text("Rechazar") }
                             }
                         } else {
                             BadgeEstado(h.estado.name, colorEstado)
                         }
-                        IconButton(onClick = { scope.launch { horaExtraDao.delete(h) } }) {
+                        IconButton(onClick = {
+                            scope.launch {
+                                if (h.idRemoto == null) {
+                                    horaExtraDao.delete(h)
+                                } else {
+                                    horaExtraDao.upsert(h.copy(eliminado = true, pendiente = true))
+                                }
+                            }
+                        }) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = "Eliminar hora extra",

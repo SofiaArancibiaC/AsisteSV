@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -36,5 +37,7 @@ data class Asistencia(
     val latitud: Double? = null,
     val longitud: Double? = null,
     val registro: LocalTime? = null,
-    val usuarioId: Long? = null
+    val usuarioId: Long? = null,
+    val idRemoto: Long? = null,
+    @ColumnInfo(defaultValue = "0") val pendiente: Boolean = false
 )

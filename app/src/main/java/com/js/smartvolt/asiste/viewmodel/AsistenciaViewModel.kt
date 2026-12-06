@@ -328,7 +328,7 @@ class AsistenciaViewModel(
                 }
 
                 val salida = LocalTime.now().withSecond(0).withNano(0)
-                dao.upsert(hoy.copy(registroSalida = salida))
+                dao.upsert(hoy.copy(registroSalida = salida, pendiente = true))
                 _resultado.value = ResultadoMarca.salidaRegistrada(
                     hora = salida.format(FORMATO_HORA),
                     rssi = if (faena.requiereBaliza) lectura.balizaRssi else null
@@ -365,7 +365,8 @@ class AsistenciaViewModel(
             faenaId = faena.id,
             motivo = motivo,
             estado = "EN_REVISION",
-            asistenciaId = asistenciaId
+            asistenciaId = asistenciaId,
+            pendiente = true
         ))
     }
 
@@ -391,7 +392,8 @@ class AsistenciaViewModel(
         registro = registro,
         latitud = lat,
         longitud = lng,
-        usuarioId = usuarioId
+        usuarioId = usuarioId,
+        pendiente = true
     )
 
     private suspend fun leerPresencia(faena: Faena): PresenciaUi =
