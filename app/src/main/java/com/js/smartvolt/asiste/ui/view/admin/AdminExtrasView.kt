@@ -89,7 +89,7 @@ private fun Avatar(texto: String, size: androidx.compose.ui.unit.Dp = Medidas.Av
 }
 
 @Composable
-private fun Panel(
+internal fun Panel(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -933,6 +933,15 @@ fun AdminTurnosView(codigo: String, onBack: () -> Unit) {
                             pendiente = true
                         )
                     )
+                    val sync = SyncRepository(
+                        DatabaseProvider.getUsuarioDao(context),
+                        DatabaseProvider.getFaenaDao(context),
+                        DatabaseProvider.getAsistenciaDao(context),
+                        DatabaseProvider.getAlertaDao(context),
+                        DatabaseProvider.getTurnoDao(context),
+                        DatabaseProvider.getHoraExtraDao(context)
+                    )
+                    sync.sincronizar()
                 }
             }
         }
@@ -1203,6 +1212,15 @@ fun AdminHorasExtraView(codigo: String, onBack: () -> Unit) {
                             pendiente = true
                         )
                     )
+                    val sync = SyncRepository(
+                        DatabaseProvider.getUsuarioDao(context),
+                        DatabaseProvider.getFaenaDao(context),
+                        DatabaseProvider.getAsistenciaDao(context),
+                        DatabaseProvider.getAlertaDao(context),
+                        DatabaseProvider.getTurnoDao(context),
+                        DatabaseProvider.getHoraExtraDao(context)
+                    )
+                    sync.sincronizar()
                 }
                 motivo = ""
                 nota = ""

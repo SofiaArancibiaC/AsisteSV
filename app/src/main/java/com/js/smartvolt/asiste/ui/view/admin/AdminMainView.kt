@@ -100,7 +100,7 @@ fun AdminMainView(onCerrarSesion: () -> Unit = {}) {
                         onBack = { current = AdminScreen.Faenas }
                     )
                     is AdminScreen.DetalleAlerta -> AdminDetalleAlertaView(id = s.id, onBack = { current = AdminScreen.Alertas })
-                    is AdminScreen.PerfilUsuario -> AdminPerfilUsuarioView(codigo = s.codigo, onBack = { current = AdminScreen.Usuarios }, onTurnos = { current = AdminScreen.Turnos(s.codigo) }, onHorasExtra = { current = AdminScreen.HorasExtra(s.codigo) })
+                    is AdminScreen.PerfilUsuario -> AdminPerfilUsuarioView(codigo = s.codigo, onBack = { current = AdminScreen.Usuarios }, onTurnos = { current = AdminScreen.Turnos(s.codigo) }, onHorasExtra = { current = AdminScreen.HorasExtra(s.codigo) }, allowDangerZone = true)
                     AdminScreen.NuevoUsuario -> AdminNuevoUsuarioView(onBack = { current = AdminScreen.Usuarios })
                     is AdminScreen.Turnos -> AdminTurnosView(codigo = s.codigo, onBack = { current = AdminScreen.PerfilUsuario(s.codigo) })
                     is AdminScreen.HorasExtra -> AdminHorasExtraView(codigo = s.codigo, onBack = { current = AdminScreen.PerfilUsuario(s.codigo) })

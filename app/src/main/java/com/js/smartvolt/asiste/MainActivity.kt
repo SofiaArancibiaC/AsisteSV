@@ -33,6 +33,7 @@ import com.js.smartvolt.asiste.ui.theme.ThemeManager
 import com.js.smartvolt.asiste.ui.view.LoginView
 import com.js.smartvolt.asiste.ui.view.MainView
 import com.js.smartvolt.asiste.ui.view.OlvideContrasenaView
+import com.js.smartvolt.asiste.ui.view.capataz.CapatazMainView
 import com.js.smartvolt.asiste.ui.view.admin.AdminMainView
 import com.js.smartvolt.asiste.viewmodel.LoginEstado
 import com.js.smartvolt.asiste.viewmodel.LoginViewModel
@@ -61,6 +62,18 @@ class MainActivity : FragmentActivity() {
                 var correoPendiente by remember { mutableStateOf("") }
                 var recordarPendiente by remember { mutableStateOf(false) }
 
+                // Restaurar sesión tras rotación de pantalla si el usuario sigue en memoria.
+                LaunchedEffect(Unit) {
+                    if (SessionManager.usuario != null && pantalla == "login") {
+                        codigoOperario = SessionManager.codigo.orEmpty()
+                        pantalla = when (SessionManager.rol) {
+                            Rol.ADMIN -> "admin"
+                            Rol.CAPATAZ -> "capataz"
+                            else -> "inicio"
+                        }
+                    }
+                }
+
                 val context = LocalContext.current
                 val actividad = this@MainActivity
                 val usuarioDao = remember { DatabaseProvider.getUsuarioDao(context) }
@@ -85,7 +98,11 @@ class MainActivity : FragmentActivity() {
                     }
 
                     codigoOperario = codigo
-                    pantalla = if (SessionManager.rol == Rol.ADMIN) "admin" else "inicio"
+                    pantalla = when (SessionManager.rol) {
+                        Rol.ADMIN -> "admin"
+                        Rol.CAPATAZ -> "capataz"
+                        else -> "inicio"
+                    }
 
                     // Sincronizar con el backend sin bloquear la navegación.
                     // Se usa el scope de la Application para que la rotación o la
@@ -144,7 +161,11 @@ class MainActivity : FragmentActivity() {
                                 } else {
                                     SessionManager.set(usuario)
                                     codigoOperario = usuario.codigo
-                                    pantalla = if (usuario.rol == Rol.ADMIN) "admin" else "inicio"
+                                    pantalla = when (usuario.rol) {
+                                        Rol.ADMIN -> "admin"
+                                        Rol.CAPATAZ -> "capataz"
+                                        else -> "inicio"
+                                    }
                                 }
                             }
                         },
@@ -213,6 +234,8 @@ class MainActivity : FragmentActivity() {
                     )
 
                     "admin" -> AdminMainView(onCerrarSesion = cerrarSesion)
+
+                    "capataz" -> CapatazMainView(onCerrarSesion = cerrarSesion)
                 }
             }
         }

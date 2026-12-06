@@ -10,8 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.BorderStroke
@@ -28,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -56,20 +55,6 @@ fun ConfiguracionView() {
 
     // ---- Permiso de ubicación ----
     var permisoGps by remember { mutableStateOf(tienePermisoUbicacion(context)) }
-
-    val lanzadorGps = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { resultado ->
-        permisoGps = tienePermisoUbicacion(context)
-        val precisa = resultado[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        if (!precisa) {
-            Toast.makeText(
-                context,
-                "Se necesita la ubicación precisa. Actívala desde Permisos en los ajustes de la app.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
 
     // ---- Estado biométrico ----
     var estadoBiometria by remember { mutableStateOf(consultarBiometria(context)) }
@@ -158,12 +143,17 @@ fun ConfiguracionView() {
                     if (permisoGps) {
                         abrirAjustesApp(context)
                     } else {
-                        lanzadorGps.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
+                        val actividad = context.findFragmentActivity()
+                        if (actividad != null) {
+                            ActivityCompat.requestPermissions(
+                                actividad,
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ),
+                                REQUEST_UBICACION
                             )
-                        )
+                        }
                     }
                 }
             )

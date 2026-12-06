@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.data.remote.repository.SyncRepository
 import com.js.smartvolt.asiste.model.admin.Faena
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
 import com.js.smartvolt.asiste.model.data.local.normalizarUuidBaliza
@@ -434,6 +435,15 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
                     )
                     scope.launch {
                         faenaDao.upsert(faena)
+                        val sync = SyncRepository(
+                            DatabaseProvider.getUsuarioDao(context),
+                            DatabaseProvider.getFaenaDao(context),
+                            DatabaseProvider.getAsistenciaDao(context),
+                            DatabaseProvider.getAlertaDao(context),
+                            DatabaseProvider.getTurnoDao(context),
+                            DatabaseProvider.getHoraExtraDao(context)
+                        )
+                        sync.sincronizar()
                         onBack()
                     }
                 }

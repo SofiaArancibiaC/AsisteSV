@@ -13,6 +13,7 @@ import com.js.smartvolt.asiste.ui.components.HamburgerScaffold
 import com.js.smartvolt.asiste.ui.components.UserBottomBar
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.data.remote.repository.SyncRepository
 import com.js.smartvolt.asiste.model.admin.Faena
 import com.js.smartvolt.asiste.model.data.local.BalizaProvider
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
@@ -30,8 +31,18 @@ fun MainView(codigoOperario: String, onCerrarSesion: () -> Unit) {
     val baliza = remember { BalizaProvider(context) }
 
     val alertaDao = DatabaseProvider.getAlertaDao(context)
+    val sync = remember {
+        SyncRepository(
+            DatabaseProvider.getUsuarioDao(context),
+            DatabaseProvider.getFaenaDao(context),
+            dao,
+            alertaDao,
+            DatabaseProvider.getTurnoDao(context),
+            DatabaseProvider.getHoraExtraDao(context)
+        )
+    }
     val vm: AsistenciaViewModel = viewModel(
-        factory = AsistenciaViewModelFactory(dao, ubicacion, alertaDao, baliza)
+        factory = AsistenciaViewModelFactory(dao, ubicacion, alertaDao, baliza, sync)
     )
 
     val turnoDao = DatabaseProvider.getTurnoDao(context)

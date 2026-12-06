@@ -9,8 +9,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +36,10 @@ private val PERMISOS_UBICACION = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION
 )
+
+// Código de solicitud para permisos. Debe ser un valor válido para los 16 bits
+// permitidos (0 - 65535); el sistema operativo solo acepta ese rango.
+const val REQUEST_UBICACION: Int = 1001
 
 private fun permisosNecesarios(): Array<String> = buildList {
     addAll(PERMISOS_UBICACION)
@@ -112,14 +114,6 @@ fun InicioRoute(
     var permisoBalizaConcedido by remember { mutableStateOf(tienePermisoBaliza(context)) }
     var yaPregunto by remember { mutableStateOf(false) }
 
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { respuesta ->
-        permisoConcedido = respuesta[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        permisoBalizaConcedido = tienePermisoBaliza(context)
-        if (permisoConcedido) viewModel.actualizarPresencia(faena)
-    }
-
     val pedirPermiso: () -> Unit = {
         val activity = context.findActivity()
         val rationale = activity != null && (
@@ -147,7 +141,9 @@ fun InicioRoute(
             )
         } else {
             yaPregunto = true
-            launcher.launch(permisosNecesarios())
+            if (activity != null) {
+                ActivityCompat.requestPermissions(activity, permisosNecesarios(), REQUEST_UBICACION)
+            }
         }
     }
 
