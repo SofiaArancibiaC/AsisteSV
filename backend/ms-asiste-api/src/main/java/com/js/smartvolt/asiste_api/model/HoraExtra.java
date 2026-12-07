@@ -29,8 +29,7 @@ import lombok.Setter;
 public class HoraExtra {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "hora_extra_seq")
-    @SequenceGenerator(name = "hora_extra_seq", sequenceName = "hora_extra_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 

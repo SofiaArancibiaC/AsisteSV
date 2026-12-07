@@ -30,8 +30,7 @@ import lombok.Setter;
 public class Asistencia {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "asistencia_seq")
-    @SequenceGenerator(name = "asistencia_seq", sequenceName = "asistencia_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 

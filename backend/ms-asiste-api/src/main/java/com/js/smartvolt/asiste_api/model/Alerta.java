@@ -29,8 +29,7 @@ import lombok.Setter;
 public class Alerta {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "alerta_seq")
-    @SequenceGenerator(name = "alerta_seq", sequenceName = "alerta_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 

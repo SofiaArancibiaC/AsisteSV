@@ -23,8 +23,7 @@ import lombok.Setter;
 public class Faena {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "faena_seq")
-    @SequenceGenerator(name = "faena_seq", sequenceName = "faena_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 

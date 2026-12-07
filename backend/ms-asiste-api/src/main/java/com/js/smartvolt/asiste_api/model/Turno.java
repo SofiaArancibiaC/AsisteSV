@@ -28,8 +28,7 @@ import lombok.Setter;
 public class Turno {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "turno_seq")
-    @SequenceGenerator(name = "turno_seq", sequenceName = "turno_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 
