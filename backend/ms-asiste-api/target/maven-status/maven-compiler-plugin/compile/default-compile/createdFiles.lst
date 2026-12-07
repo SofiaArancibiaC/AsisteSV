@@ -13,6 +13,7 @@ com\js\smartvolt\asiste_api\model\Usuario.class
 com\js\smartvolt\asiste_api\mapper\AlertaMapper.class
 com\js\smartvolt\asiste_api\repository\AlertaRepository.class
 com\js\smartvolt\asiste_api\repository\UsuarioRepository.class
+com\js\smartvolt\asiste_api\controller\RootController.class
 com\js\smartvolt\asiste_api\dto\response\FaenaResponse.class
 com\js\smartvolt\asiste_api\controller\AsistenciaController.class
 com\js\smartvolt\asiste_api\controller\UsuarioController.class
