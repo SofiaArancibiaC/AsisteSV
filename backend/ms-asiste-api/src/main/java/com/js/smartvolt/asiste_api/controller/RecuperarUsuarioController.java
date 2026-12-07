@@ -3,11 +3,13 @@ package com.js.smartvolt.asiste_api.controller;
 import com.js.smartvolt.asiste_api.dto.request.RecuperarUsuarioRequest;
 import com.js.smartvolt.asiste_api.dto.response.RecuperarUsuarioResponse;
 import com.js.smartvolt.asiste_api.service.RecuperarUsuarioService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Optional;
 
+@Tag(name = "Recuperar Usuario", description = "Recuperacion de cuenta y restablecimiento de clave")
 @RestController
 @RequestMapping("/api/recuperar-usuario")
 public class RecuperarUsuarioController {

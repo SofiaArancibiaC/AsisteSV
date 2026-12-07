@@ -3,11 +3,13 @@ package com.js.smartvolt.asiste_api.controller;
 import com.js.smartvolt.asiste_api.dto.request.FaenaRequest;
 import com.js.smartvolt.asiste_api.dto.response.FaenaResponse;
 import com.js.smartvolt.asiste_api.service.FaenaService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Faenas", description = "Gestion de faenas (lugares de trabajo) y su radio de operacion")
 @RestController
 @RequestMapping("/api/faenas")
 public class FaenaController {

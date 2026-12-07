@@ -3,11 +3,13 @@ package com.js.smartvolt.asiste_api.controller;
 import com.js.smartvolt.asiste_api.dto.request.AlertaRequest;
 import com.js.smartvolt.asiste_api.dto.response.AlertaResponse;
 import com.js.smartvolt.asiste_api.service.AlertaService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Alertas", description = "Alertas generadas por marcas de asistencia rechazadas (ubicacion simulada o fuera de la faena)")
 @RestController
 @RequestMapping("/api/alertas")
 public class AlertaController {

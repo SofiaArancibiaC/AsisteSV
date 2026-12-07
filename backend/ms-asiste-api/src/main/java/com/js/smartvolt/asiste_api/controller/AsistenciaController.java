@@ -3,12 +3,14 @@ package com.js.smartvolt.asiste_api.controller;
 import com.js.smartvolt.asiste_api.dto.request.AsistenciaRequest;
 import com.js.smartvolt.asiste_api.dto.response.AsistenciaResponse;
 import com.js.smartvolt.asiste_api.service.AsistenciaService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
 
+@Tag(name = "Asistencias", description = "Marcas de entrada y salida de operarios y sus estados")
 @RestController
 @RequestMapping("/api/asistencias")
 public class AsistenciaController {

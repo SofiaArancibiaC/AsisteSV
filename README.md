@@ -198,6 +198,18 @@ La faena demo está centrada en **Santiago** (`-33.4489, -70.6693`) con un radio
 - **Marca rechazada por distancia:** fija una ubicación lejana a la faena.
 - **Marca rechazada por fake GPS:** usa una app de ubicación simulada; la marca se rechaza y se genera una alerta visible para capataz/administrador.
 
+## Documentación de la API (Swagger / OpenAPI)
+
+El microservicio `ms-asiste-api` expone la documentación interactiva de su API mediante **springdoc-openapi** (OpenAPI 3 + Swagger UI):
+
+| Recurso | URL |
+| --- | --- |
+| Swagger UI | http://localhost:9001/swagger-ui.html |
+| Especificación OpenAPI (JSON) | http://localhost:9001/v3/api-docs |
+| Especificación OpenAPI (YAML) | http://localhost:9001/v3/api-docs.yaml |
+
+Con Swagger UI puedes explorar los endpoints (`/api/faenas`, `/api/usuarios`, `/api/asistencias`, `/api/alertas`, `/api/turnos`, `/api/hora-extra`, `/api/recuperar-usuario`), ver los modelos de request/response y probar los endpoints directamente con la opción **"Try it out"**.
+
 ## Usuarios de demostración
 
 Se crean automáticamente en el primer arranque (datos solo para pruebas académicas):
