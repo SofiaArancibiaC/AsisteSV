@@ -8,5 +8,5 @@ object ApiConfig {
      *
      *  ¡Siempre debe terminar en "/"!
      */
-     const val BASE_URL = "https://asistesv-production.up.railway.app/"
+     const val BASE_URL = "http://127.0.0.1:9001/"
 }
