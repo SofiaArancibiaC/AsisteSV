@@ -37,5 +37,11 @@ data class Usuario(
     @ColumnInfo(defaultValue = "''")
     val preguntaSeguridad: String = "",
     @ColumnInfo(defaultValue = "''")
-    val respuestaSeguridadHash: String = ""
+    val respuestaSeguridadHash: String = "",
+    // Id que la fila tiene en PostgreSQL (null si aún no se ha subido).
+    val idRemoto: Long? = null,
+    // Hay cambios locales pendientes de enviar al backend.
+    @ColumnInfo(defaultValue = "0") val pendiente: Boolean = false,
+    // Borrado local pendiente de propagar al backend.
+    @ColumnInfo(defaultValue = "0") val eliminado: Boolean = false
 )

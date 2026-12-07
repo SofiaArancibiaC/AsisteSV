@@ -4,6 +4,7 @@ import com.js.smartvolt.asiste_api.exception.ResourceNotFoundException;
 import com.js.smartvolt.asiste_api.dto.request.UsuarioRequest;
 import com.js.smartvolt.asiste_api.dto.response.UsuarioResponse;
 import com.js.smartvolt.asiste_api.mapper.UsuarioMapper;
+import com.js.smartvolt.asiste_api.model.Faena;
 import com.js.smartvolt.asiste_api.model.Usuario;
 import com.js.smartvolt.asiste_api.repository.FaenaRepository;
 import com.js.smartvolt.asiste_api.repository.UsuarioRepository;
@@ -77,10 +78,11 @@ public class UsuarioService {
         if (repository.findByCodigo(request.codigo()).isPresent()) {
             throw new IllegalArgumentException("Ya existe un usuario con el código: " + request.codigo());
         }
-        faenaRepository.findById(request.faenaId())
+        Faena faena = faenaRepository.findById(request.faenaId())
                 .orElseThrow(() -> new ResourceNotFoundException("Faena no encontrada con id: " + request.faenaId()));
 
         Usuario entity = mapper.requestToEntity(request);
+        entity.setFaena(faena);
         entity = repository.save(entity);
         return mapper.entityToResponse(entity);
     }
@@ -97,11 +99,12 @@ public class UsuarioService {
             throw new IllegalArgumentException("Ya existe un usuario con el código: " + request.codigo());
         }
 
-        faenaRepository.findById(request.faenaId())
+        Faena faena = faenaRepository.findById(request.faenaId())
                 .orElseThrow(() -> new ResourceNotFoundException("Faena no encontrada con id: " + request.faenaId()));
 
         Usuario updated = mapper.requestToEntity(request);
         updated.setId(id);
+        updated.setFaena(faena);
         updated = repository.save(updated);
         return mapper.entityToResponse(updated);
     }

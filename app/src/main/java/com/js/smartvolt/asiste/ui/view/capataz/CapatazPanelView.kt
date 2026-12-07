@@ -22,12 +22,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.js.smartvolt.asiste.model.EstadoAsistencia
+import com.js.smartvolt.asiste.model.admin.Rol
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
+import com.js.smartvolt.asiste.session.SessionManager
 import com.js.smartvolt.asiste.ui.theme.Medidas
 import com.js.smartvolt.asiste.ui.theme.degradadoFondo
 import com.js.smartvolt.asiste.ui.theme.estados
 import com.js.smartvolt.asiste.ui.theme.inicial
 import com.js.smartvolt.asiste.ui.theme.tenue
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun CapatazPanelView(
@@ -36,9 +44,55 @@ fun CapatazPanelView(
     onOpenReporte: () -> Unit
 ) {
     val context = LocalContext.current
+    val usuarioDao = DatabaseProvider.getUsuarioDao(context)
+    val asistenciaDao = DatabaseProvider.getAsistenciaDao(context)
     val faenaDao = DatabaseProvider.getFaenaDao(context)
+    val alertaDao = DatabaseProvider.getAlertaDao(context)
+
+    val capataz = SessionManager.usuario
+    val faenaId = capataz?.faenaId ?: 0L
+
     val faenas by faenaDao.getAll().collectAsState(initial = emptyList())
-    val faena = faenas.firstOrNull()
+    val faena = faenas.firstOrNull { it.id == faenaId }
+
+    val usuarios by usuarioDao.getAll().collectAsState(initial = emptyList())
+    val usuariosFaena = usuarios.filter { it.faenaId == faenaId && it.rol == Rol.OPERARIO && it.activo }
+    val idsUsuariosFaena = usuariosFaena.map { it.id }.toSet()
+
+    val asistencias by asistenciaDao.getAll().collectAsState(initial = emptyList())
+    var dia by remember { mutableStateOf(LocalDate.now()) }
+    val asistenciasDelDia = asistencias.filter { a ->
+        a.fecha == dia && a.usuarioId != null && a.usuarioId in idsUsuariosFaena
+    }
+
+    val alertas by alertaDao.getAll().collectAsState(initial = emptyList())
+    val pendientes = alertas.count { a ->
+        !a.estado.equals("VALIDADA", ignoreCase = true) &&
+                !a.estado.equals("RECHAZADA", ignoreCase = true) &&
+                a.faenaId == faenaId
+    }
+
+    val idsPresentes = asistenciasDelDia
+        .filter {
+            it.estado == EstadoAsistencia.CUMPLIDA ||
+                    it.estado == EstadoAsistencia.ATRASADA ||
+                    it.estado == EstadoAsistencia.EN_REVISION
+        }
+        .mapNotNull { it.usuarioId }
+        .toSet()
+
+    val presentes = idsPresentes.size
+    val total = usuariosFaena.size
+    val ausentes = (total - presentes).coerceAtLeast(0)
+    val progreso = if (total > 0) (presentes.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val porcentaje = (progreso * 100).toInt()
+
+    val formato = remember {
+        DateTimeFormatter.ofPattern("EEEE d 'de' MMMM yyyy", Locale.forLanguageTag("es-CL"))
+    }
+    val textoDia = dia.format(formato).replaceFirstChar { it.uppercase() }
+
+    var mostrarSelector by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -66,12 +120,64 @@ fun CapatazPanelView(
 
             Spacer(Modifier.height(Medidas.EspacioL))
 
+            // ---------- Selector de fecha ----------
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { mostrarSelector = true }) {
+                    Icon(Icons.Default.DateRange, contentDescription = "Filtrar por fecha")
+                    Spacer(Modifier.width(8.dp))
+                    Text("Filtrar por fecha")
+                }
+                TextButton(
+                    onClick = { dia = LocalDate.now() },
+                    enabled = dia != LocalDate.now()
+                ) { Text("Hoy") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { dia = dia.minusDays(1) }) { Text("<") }
+                Text(textoDia, style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { dia = dia.plusDays(1) }) { Text(">") }
+            }
+
+            if (mostrarSelector) {
+                val pickerState = rememberDatePickerState(
+                    initialSelectedDateMillis = dia
+                        .atStartOfDay(ZoneOffset.UTC)
+                        .toInstant()
+                        .toEpochMilli()
+                )
+                DatePickerDialog(
+                    onDismissRequest = { mostrarSelector = false },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                pickerState.selectedDateMillis?.let { millis ->
+                                    dia = java.time.Instant.ofEpochMilli(millis)
+                                        .atZone(ZoneOffset.UTC)
+                                        .toLocalDate()
+                                }
+                                mostrarSelector = false
+                            }
+                        ) { Text("Aceptar") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { mostrarSelector = false }) { Text("Cancelar") }
+                    }
+                ) { DatePicker(state = pickerState) }
+            }
+
+            Spacer(Modifier.height(Medidas.EspacioL))
+
             // ---------- Tarjeta de faena ----------
             if (faena != null) {
                 ResumenFaenaCard(
                     nombre = faena.nombre,
-                    presentes = faena.presentes,
-                    total = faena.total
+                    presentes = presentes,
+                    total = total,
+                    pendientes = pendientes
                 )
             } else {
                 SinFaenaCard()
@@ -90,7 +196,7 @@ fun CapatazPanelView(
 
             AccionCard(
                 titulo = "Operarios",
-                subtitulo = "Revisa y administra a tu equipo",
+                subtitulo = "${usuariosFaena.size} operario(s) asignado(s)",
                 icono = Icons.Filled.Person,
                 acento = MaterialTheme.estados.cumplida,
                 onClick = onOpenOperarios
@@ -98,7 +204,7 @@ fun CapatazPanelView(
             Spacer(Modifier.height(Medidas.EspacioM))
             AccionCard(
                 titulo = "Alertas",
-                subtitulo = "Marcas pendientes, faltas y rechazos",
+                subtitulo = "$pendientes pendiente(s)",
                 icono = Icons.Filled.Notifications,
                 acento = MaterialTheme.estados.falta,
                 onClick = onOpenAlertas
@@ -125,7 +231,8 @@ fun CapatazPanelView(
 private fun ResumenFaenaCard(
     nombre: String,
     presentes: Int,
-    total: Int
+    total: Int,
+    pendientes: Int
 ) {
     val ausentes = (total - presentes).coerceAtLeast(0)
     val progreso = if (total > 0) (presentes.toFloat() / total).coerceIn(0f, 1f) else 0f
@@ -163,7 +270,7 @@ private fun ResumenFaenaCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        "Faena activa",
+                        "Faena asignada",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -202,6 +309,12 @@ private fun ResumenFaenaCard(
                     etiqueta = "Ausentes",
                     valor = ausentes.toString(),
                     color = MaterialTheme.estados.falta
+                )
+                StatChip(
+                    modifier = Modifier.weight(1f),
+                    etiqueta = "Alertas",
+                    valor = pendientes.toString(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 StatChip(
                     modifier = Modifier.weight(1f),

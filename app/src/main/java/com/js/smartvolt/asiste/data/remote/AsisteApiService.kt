@@ -92,6 +92,9 @@ interface AsisteApiService {
     suspend fun eliminarAlerta(@Path("id") id: Long)
 
     // ---------------- Turnos ----------------
+    @GET("api/turnos")
+    suspend fun getTurnos(): List<TurnoDto>
+
     @GET("api/turnos/usuario/{usuarioId}")
     suspend fun getTurnosPorUsuario(@Path("usuarioId") usuarioId: Long): List<TurnoDto>
 
@@ -108,6 +111,9 @@ interface AsisteApiService {
     suspend fun eliminarTurno(@Path("id") id: Long)
 
     // ---------------- Horas extra ----------------
+    @GET("api/hora-extra")
+    suspend fun getHorasExtra(): List<HoraExtraDto>
+
     @GET("api/hora-extra/usuario/{usuarioId}")
     suspend fun getHorasExtraPorUsuario(
         @Path("usuarioId") usuarioId: Long
@@ -115,6 +121,12 @@ interface AsisteApiService {
 
     @POST("api/hora-extra")
     suspend fun crearHoraExtra(@Body body: HoraExtraRequestDto): HoraExtraDto
+
+    @PUT("api/hora-extra/{id}")
+    suspend fun actualizarHoraExtra(
+        @Path("id") id: Long,
+        @Body body: HoraExtraRequestDto
+    ): HoraExtraDto
 
     @PUT("api/hora-extra/{id}/estado/{estado}")
     suspend fun actualizarEstadoHoraExtra(

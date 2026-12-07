@@ -34,6 +34,49 @@ object DatabaseProvider {
     // 9 -> 10 y 10 -> 11 se generan automáticamente con @AutoMigration
     // a partir de los schemas exportados en app/schemas.
 
+    /**
+     * Agrega los campos de sincronización (idRemoto/pendiente/eliminado).
+     * Las filas ya sincronizadas conservan su id remoto conocido; los usuarios
+     * que se crearon solo en el teléfono (id negativo) quedan pendientes.
+     */
+    private val MIGRACION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE usuario ADD COLUMN idRemoto INTEGER")
+            db.execSQL("ALTER TABLE usuario ADD COLUMN pendiente INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE usuario ADD COLUMN eliminado INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL("ALTER TABLE faena ADD COLUMN idRemoto INTEGER")
+            db.execSQL("ALTER TABLE faena ADD COLUMN pendiente INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE faena ADD COLUMN eliminado INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL("ALTER TABLE turno ADD COLUMN idRemoto INTEGER")
+            db.execSQL("ALTER TABLE turno ADD COLUMN pendiente INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE turno ADD COLUMN eliminado INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL("ALTER TABLE hora_extra ADD COLUMN idRemoto INTEGER")
+            db.execSQL("ALTER TABLE hora_extra ADD COLUMN pendiente INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE hora_extra ADD COLUMN eliminado INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL("ALTER TABLE asistencia ADD COLUMN idRemoto INTEGER")
+            db.execSQL("ALTER TABLE asistencia ADD COLUMN pendiente INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL("ALTER TABLE alerta ADD COLUMN idRemoto INTEGER")
+            db.execSQL("ALTER TABLE alerta ADD COLUMN pendiente INTEGER NOT NULL DEFAULT 0")
+
+            // Las filas existentes se consideran ya sincronizadas.
+            db.execSQL("UPDATE faena SET idRemoto = id")
+            db.execSQL("UPDATE asistencia SET idRemoto = id")
+            db.execSQL("UPDATE alerta SET idRemoto = id")
+            db.execSQL("UPDATE turno SET idRemoto = id")
+            db.execSQL("UPDATE hora_extra SET idRemoto = id")
+
+            // Los usuarios con id positivo son los descargados/sembrados;
+            // los de id negativo se crearon solo en el teléfono y deben subirse.
+            db.execSQL("UPDATE usuario SET idRemoto = id WHERE id >= 0")
+            db.execSQL("UPDATE usuario SET pendiente = 1 WHERE id < 0")
+        }
+    }
+
     private fun database(context: Context): AppDatabase {
         if (db == null) {
             db = Room.databaseBuilder(
@@ -41,7 +84,7 @@ object DatabaseProvider {
                 AppDatabase::class.java,
                 "asiste.db"
             )
-                .addMigrations(MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9)
+                .addMigrations(MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9, MIGRACION_11_12)
                 .fallbackToDestructiveMigration(true)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .build()

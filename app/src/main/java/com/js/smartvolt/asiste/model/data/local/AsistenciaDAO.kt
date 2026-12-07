@@ -39,4 +39,16 @@ interface AsistenciaDAO {
     @Query("SELECT * FROM asistencia ORDER BY fecha DESC")
     fun getAll(): Flow<List<Asistencia>>
 
+    // -------------------- Sincronización --------------------
+    @Query("SELECT * FROM asistencia WHERE pendiente = 1")
+    suspend fun getPendientes(): List<Asistencia>
+
+    @Query("SELECT * FROM asistencia WHERE idRemoto = :idRemoto LIMIT 1")
+    suspend fun getByIdRemoto(idRemoto: Long): Asistencia?
+
+    @Query("UPDATE asistencia SET idRemoto = :idRemoto, pendiente = 0 WHERE id = :id")
+    suspend fun marcarSincronizado(id: Long, idRemoto: Long)
+
+    @Query("DELETE FROM asistencia WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

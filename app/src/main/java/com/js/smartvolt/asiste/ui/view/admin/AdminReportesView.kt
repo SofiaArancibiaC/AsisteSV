@@ -53,7 +53,7 @@ private data class ResumenOperario(
     val registros: Int
 )
 
-private fun Double.formatoHoras(): String =
+internal fun Double.formatoHoras(): String =
     if (this % 1.0 == 0.0) toInt().toString() else "%.1f".format(this)
 
 // ---------------------------------------------------------------
@@ -279,7 +279,7 @@ fun AdminReportesView(onOpenOperario: (String) -> Unit) {
 // Componentes
 // ---------------------------------------------------------------
 @Composable
-private fun SelectorChip(texto: String, onClick: () -> Unit = {}) {
+internal fun SelectorChip(texto: String, onClick: () -> Unit = {}) {
     AssistChip(
         onClick = onClick,        label = { Text(texto) },
         trailingIcon = {
@@ -302,7 +302,7 @@ private fun SelectorChip(texto: String, onClick: () -> Unit = {}) {
 }
 
 @Composable
-private fun StatTile(
+internal fun StatTile(
     etiqueta: String,
     valor: String,
     color: Color,
@@ -426,7 +426,7 @@ private fun FilaTotal(horas: Double, extras: Double, atrasos: Int, faltas: Int) 
 }
 
 @Composable
-private fun AusentismoCard(ausentismo: Float) {
+internal fun AusentismoCard(ausentismo: Float) {
     val color = MaterialTheme.estados.falta
 
     Card(

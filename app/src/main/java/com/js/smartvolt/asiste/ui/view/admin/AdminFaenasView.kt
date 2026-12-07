@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.js.smartvolt.asiste.data.remote.repository.SyncRepository
 import com.js.smartvolt.asiste.model.admin.Faena
 import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
 import com.js.smartvolt.asiste.model.data.local.normalizarUuidBaliza
@@ -427,10 +428,22 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
                         balizaUuid = uuidNormalizado.orEmpty().uppercase(Locale.ROOT),
                         balizaMajor = if (uuidNormalizado == null) null else majorValor,
                         balizaMinor = if (uuidNormalizado == null) null else minorValor,
-                        balizaRssiMin = rssiValor ?: -75
+                        balizaRssiMin = rssiValor ?: -75,
+                        idRemoto = original?.idRemoto,
+                        pendiente = true,
+                        eliminado = false
                     )
                     scope.launch {
                         faenaDao.upsert(faena)
+                        val sync = SyncRepository(
+                            DatabaseProvider.getUsuarioDao(context),
+                            DatabaseProvider.getFaenaDao(context),
+                            DatabaseProvider.getAsistenciaDao(context),
+                            DatabaseProvider.getAlertaDao(context),
+                            DatabaseProvider.getTurnoDao(context),
+                            DatabaseProvider.getHoraExtraDao(context)
+                        )
+                        sync.sincronizar()
                         onBack()
                     }
                 }
@@ -486,7 +499,11 @@ fun AdminFaenaFormView(id: Long?, onBack: () -> Unit) {
                                         "No se puede eliminar: tiene $usuarios usuario(s) y " +
                                                 "$alertas alerta(s) asociadas."
                                 } else {
-                                    faenaDao.delete(faena)
+                                    if (faena.idRemoto == null) {
+                                        faenaDao.delete(faena)
+                                    } else {
+                                        faenaDao.upsert(faena.copy(eliminado = true, pendiente = true))
+                                    }
                                     onBack()
                                 }
                             }

@@ -1,0 +1,26 @@
+package com.js.smartvolt.asiste.ui.view.admin
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.js.smartvolt.asiste.model.EstadoAsistencia
+import com.js.smartvolt.asiste.model.admin.Rol
+import com.js.smartvolt.asiste.model.data.local.DatabaseProvider
+import com.js.smartvolt.asiste.ui.components.*
+import com.js.smartvolt.asiste.ui.theme.Medidas
+import com.js.smartvolt.asiste.ui.theme.estados
+import com.js.smartvolt.asiste.ui.theme.tenue
+import kotlinx.coroutines.launch

@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 
 class UsuarioViewModel(private val dao: UsuarioDAO) : ViewModel() {
     val usuarios: StateFlow<List<Usuario>> =
-        dao.getAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        dao.getAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun agregar(usuario: Usuario) {
         viewModelScope.launch { dao.insertar(usuario) }

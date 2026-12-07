@@ -22,7 +22,7 @@ import com.js.smartvolt.asiste.model.admin.Usuario
         Faena::class,
         RecuperarUsuario::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 9, to = 10),

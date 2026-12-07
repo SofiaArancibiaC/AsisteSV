@@ -14,6 +14,7 @@ import com.js.smartvolt.asiste.model.data.local.EstadoBaliza
 import com.js.smartvolt.asiste.model.data.local.ResultadoBaliza
 import com.js.smartvolt.asiste.data.location.ResultadoUbicacion
 import com.js.smartvolt.asiste.data.location.UbicacionProvider
+import com.js.smartvolt.asiste.data.remote.repository.SyncRepository
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +53,8 @@ class AsistenciaViewModel(
     private val dao: AsistenciaDAO,
     private val ubicacion: UbicacionProvider,
     private val alertaDao: com.js.smartvolt.asiste.model.data.local.AlertaDao? = null,
-    private val baliza: BalizaProvider? = null
+    private val baliza: BalizaProvider? = null,
+    private val sync: SyncRepository? = null
 ) : ViewModel() {
 
     // ---------- Calendario ----------
@@ -245,14 +247,19 @@ class AsistenciaViewModel(
 
                     else -> {
                         val atrasada = registro.isAfter(inicioTurno.plusMinutes(TOLERANCIA_MINUTOS))
-                        dao.upsert(
-                            nuevaAsistencia(
-                                usuarioId,
-                                fecha,
-                                if (atrasada) EstadoAsistencia.ATRASADA else EstadoAsistencia.CUMPLIDA,
-                                inicioTurno, finTurno, registro, lat, lng
-                            )
+                        val asistencia = nuevaAsistencia(
+                            usuarioId,
+                            fecha,
+                            if (atrasada) EstadoAsistencia.ATRASADA else EstadoAsistencia.CUMPLIDA,
+                            inicioTurno, finTurno, registro, lat, lng
                         )
+                        val idLocal = dao.upsert(asistencia)
+                        try {
+                            sync?.subirAsistencia(asistencia.copy(id = idLocal))
+                        } catch (e: Exception) {
+                            // Error de conexión o sync: el dato quedará con pendiente=true
+                            // y se subirá en la próxima sincronización. No afecta la marca exitosa.
+                        }
                         _resultado.value = ResultadoMarca.aprobada(
                             hora = registro.format(FORMATO_HORA),
                             rssi = if (faena.requiereBaliza) lectura.balizaRssi else null,
@@ -328,7 +335,13 @@ class AsistenciaViewModel(
                 }
 
                 val salida = LocalTime.now().withSecond(0).withNano(0)
-                dao.upsert(hoy.copy(registroSalida = salida))
+                val salidaActualizada = hoy.copy(registroSalida = salida, pendiente = true)
+                val idLocal = dao.upsert(salidaActualizada)
+                try {
+                    sync?.subirAsistencia(salidaActualizada.copy(id = idLocal))
+                } catch (e: Exception) {
+                    // Error de conexión o sync: el dato quedará con pendiente=true
+                }
                 _resultado.value = ResultadoMarca.salidaRegistrada(
                     hora = salida.format(FORMATO_HORA),
                     rssi = if (faena.requiereBaliza) lectura.balizaRssi else null
@@ -352,12 +365,16 @@ class AsistenciaViewModel(
         codigoOperario: String,
         motivo: String
     ) {
-        val asistenciaId = dao.upsert(
-            nuevaAsistencia(
-                usuarioId, fecha, EstadoAsistencia.EN_REVISION,
-                inicioTurno, finTurno, registro, lat, lng
-            )
+        val asistencia = nuevaAsistencia(
+            usuarioId, fecha, EstadoAsistencia.EN_REVISION,
+            inicioTurno, finTurno, registro, lat, lng
         )
+        val asistenciaId = dao.upsert(asistencia)
+        try {
+            sync?.subirAsistencia(asistencia.copy(id = asistenciaId))
+        } catch (e: Exception) {
+            // Error de conexión o sync: el dato quedará con pendiente=true
+        }
         alertaDao?.upsert(com.js.smartvolt.asiste.model.admin.Alerta(
             codigoOperario = codigoOperario,
             tipoMarca = com.js.smartvolt.asiste.model.admin.TipoMarca.ENTRADA,
@@ -365,7 +382,8 @@ class AsistenciaViewModel(
             faenaId = faena.id,
             motivo = motivo,
             estado = "EN_REVISION",
-            asistenciaId = asistenciaId
+            asistenciaId = asistenciaId,
+            pendiente = true
         ))
     }
 
@@ -391,7 +409,8 @@ class AsistenciaViewModel(
         registro = registro,
         latitud = lat,
         longitud = lng,
-        usuarioId = usuarioId
+        usuarioId = usuarioId,
+        pendiente = true
     )
 
     private suspend fun leerPresencia(faena: Faena): PresenciaUi =
@@ -464,10 +483,11 @@ class AsistenciaViewModelFactory(
     private val dao: AsistenciaDAO,
     private val ubicacion: UbicacionProvider,
     private val alertaDao: com.js.smartvolt.asiste.model.data.local.AlertaDao? = null,
-    private val baliza: BalizaProvider? = null
+    private val baliza: BalizaProvider? = null,
+    private val sync: SyncRepository? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return AsistenciaViewModel(dao, ubicacion, alertaDao, baliza) as T
+        return AsistenciaViewModel(dao, ubicacion, alertaDao, baliza, sync) as T
     }
 }

@@ -11,8 +11,8 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-12-05T16:50:20-0300",
-    comments = "version: 1.5.5.Final, compiler: javac, environment: Java 21.0.11 (Eclipse Adoptium)"
+    date = "2026-12-06T13:03:01-0300",
+    comments = "version: 1.5.5.Final, compiler: javac, environment: Java 25.0.3 (JetBrains s.r.o.)"
 )
 @Component
 public class AsistenciaMapperImpl implements AsistenciaMapper {
@@ -29,8 +29,10 @@ public class AsistenciaMapperImpl implements AsistenciaMapper {
         asistencia.setEstado( request.estado() );
         asistencia.setInicioTurno( request.inicioTurno() );
         asistencia.setFinTurno( request.finTurno() );
+        asistencia.setRegistroSalida( request.registroSalida() );
         asistencia.setLatitud( request.latitud() );
         asistencia.setLongitud( request.longitud() );
+        asistencia.setRegistro( request.registro() );
 
         return asistencia;
     }

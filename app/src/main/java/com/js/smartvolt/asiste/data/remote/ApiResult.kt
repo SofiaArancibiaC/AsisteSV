@@ -1,5 +1,6 @@
 package com.js.smartvolt.asiste.data.remote
 
+import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -23,6 +24,9 @@ suspend fun <T> safeApiCall(block: suspend () -> T): ApiResult<T> {
             mensaje = cuerpo ?: "Error HTTP ${e.code()}",
             causa = e
         )
+    } catch (e: CancellationException) {
+        // Una cancelación de corrutina NO es un error de red: debe propagarse.
+        throw e
     } catch (e: IOException) {
         ApiResult.Error(
             codigo = null,
