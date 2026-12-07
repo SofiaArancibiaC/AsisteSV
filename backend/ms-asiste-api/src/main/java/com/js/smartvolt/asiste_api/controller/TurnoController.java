@@ -3,12 +3,14 @@ package com.js.smartvolt.asiste_api.controller;
 import com.js.smartvolt.asiste_api.dto.request.TurnoRequest;
 import com.js.smartvolt.asiste_api.dto.response.TurnoResponse;
 import com.js.smartvolt.asiste_api.service.TurnoService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
 
+@Tag(name = "Turnos", description = "Gestion de turnos de los usuarios")
 @RestController
 @RequestMapping("/api/turnos")
 public class TurnoController {

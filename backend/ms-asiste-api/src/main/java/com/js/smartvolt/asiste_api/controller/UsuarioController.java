@@ -4,11 +4,13 @@ import com.js.smartvolt.asiste_api.dto.request.UsuarioRequest;
 import com.js.smartvolt.asiste_api.dto.response.UsuarioResponse;
 import com.js.smartvolt.asiste_api.model.Rol;
 import com.js.smartvolt.asiste_api.service.UsuarioService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Usuarios", description = "Operaciones de gestion de usuarios del sistema (operarios, capatazes y administradores)")
 @RestController
 @RequestMapping("/api/usuarios")
 public class UsuarioController {

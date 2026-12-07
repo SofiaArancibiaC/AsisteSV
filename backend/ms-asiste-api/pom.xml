@@ -83,12 +83,6 @@
             <version>${com-h2database.version}</version>
         </dependency>
 
-        <!-- Validacion con anotaciones como @Valid, @NotNull, etc. -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-validation</artifactId>
-        </dependency>
-
         <!-- Lombok para reducir boilerplate con anotaciones como @Getter, @Builder -->
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -126,6 +120,13 @@
             <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
         -->
+        <!-- Springdoc OpenAPI + Swagger UI: documentacion y pruebas de la API -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.2.0</version>
+        </dependency>
+
         <!-- Spring Boot DevTools: recarga automatica en desarrollo -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -150,6 +151,12 @@
                 </executions>
                 <configuration>
                     <mainClass>com.js.smartvolt.asiste_api.AsisteApiAsisteApiApplication</mainClass>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
                 </configuration>
             </plugin>
 
@@ -174,19 +181,6 @@
                             <version>${lombok-mapstruct-binding.version}</version>
                         </path>
                     </annotationProcessorPaths>
-                </configuration>
-            </plugin>
-
-            <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
-                <configuration>
-                    <excludes>
-                        <exclude>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok</artifactId>
-                        </exclude>
-                    </excludes>
                 </configuration>
             </plugin>
         </plugins>

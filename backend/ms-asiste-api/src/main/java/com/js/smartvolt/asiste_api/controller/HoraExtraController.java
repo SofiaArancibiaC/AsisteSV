@@ -4,12 +4,14 @@ import com.js.smartvolt.asiste_api.dto.request.HoraExtraRequest;
 import com.js.smartvolt.asiste_api.dto.response.HoraExtraResponse;
 import com.js.smartvolt.asiste_api.model.EstadoHorasExtras;
 import com.js.smartvolt.asiste_api.service.HoraExtraService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
 
+@Tag(name = "Horas Extra", description = "Gestion de solicitudes y aprobacion de horas extra")
 @RestController
 @RequestMapping("/api/hora-extra")
 public class HoraExtraController {
