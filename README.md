@@ -23,6 +23,7 @@ Aplicación móvil Android para el **registro de asistencia de trabajadores en f
 - [Arquitectura](#arquitectura)
 - [Permisos de Android](#permisos-de-android)
 - [Notas y limitaciones](#notas-y-limitaciones)
+- [Despliegue en Railway](#despliegue-en-railway)
 - [Autoría](#autoría)
 
 ---
@@ -306,6 +307,34 @@ Navegación según rol (MainActivity)
 - La base de datos usa `fallbackToDestructiveMigration`: al cambiar el esquema, los datos locales se reinician.
 - La sesión (`SessionManager`) se guarda solo en memoria; al cerrar la app hay que iniciar sesión nuevamente.
 - La validación por baliza BLE está contemplada en la interfaz pero aún no implementada.
+
+## Despliegue en Railway
+
+El backend (`backend/ms-asiste-api`) está preparado para desplegarse en [Railway](https://railway.app).
+
+### Archivos de configuración
+
+- `Dockerfile` (raíz del repositorio): build multi-stage que compila el microservicio `ms-asiste-api` con Maven y genera un JAR ejecutable para runtime.
+- `backend/ms-asiste-api/src/main/resources/application.yml`: el servidor escucha en `${PORT:9001}` (el puerto que Railway asigna) y la base de datos se configura con variables de entorno (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`).
+
+### Pasos para desplegar
+
+1. Crear un proyecto en Railway y conectar el repositorio de GitHub (`AsisteSV`).
+2. Railway detecta automáticamente el `Dockerfile` de la raíz y genera el build.
+3. Agregar el plugin **PostgreSQL** de Railway al servicio (Storage → PostgreSQL).
+4. Configurar las variables de entorno del servicio:
+   - `SPRING_DATASOURCE_URL`: connection string de Railway (ej. `jdbc:postgresql://<host>:5432/<nombre_db>`).
+   - `SPRING_DATASOURCE_USERNAME`: usuario de la base de datos.
+   - `SPRING_DATASOURCE_PASSWORD`: contraseña de la base de datos.
+5. Generar el dominio público del servicio (Networking → **Generate Domain**).
+6. Actualizar la URL base del backend en la app Android: `app/src/main/java/com/js/smartvolt/asiste/data/remote/ApiConfig.kt` (`ApiConfig.BASE_URL`).
+
+### Verificación
+
+- Swagger UI: `https://<tu-servicio>.up.railway.app/swagger-ui.html`
+- Especificación OpenAPI: `https://<tu-servicio>.up.railway.app/v3/api-docs`
+
+> La app Android no se sube a Railway: Railway aloja el backend. La app debe apuntar al dominio público de Railway (HTTPS).
 
 ## Autoría
 
