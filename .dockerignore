@@ -1,0 +1,16 @@
+.git
+.gitignore
+.gradle/
+.idea/
+.kotlin/
+build/
+**/build/
+**/target/
+local.properties
+*.iml
+*.ipr
+*.iws
+hs_err_*.log
+replay_*.log
+build_out*.txt
+README.md

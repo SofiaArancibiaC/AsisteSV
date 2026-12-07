@@ -1,5 +1,5 @@
 server:
-  port: 9001
+  port: ${PORT:9001}
   error:
     include-stacktrace: never
 
@@ -8,9 +8,9 @@ spring:
     name: ms-asiste-api
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5433/asiste-api
-    username: postgres
-    password: 123
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/asiste-api}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:123}
   jpa:
     hibernate:
       ddl-auto: update
