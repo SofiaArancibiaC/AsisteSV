@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import lombok.Getter;
@@ -28,7 +29,8 @@ import lombok.Setter;
 public class HoraExtra {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "hora_extra_seq")
+    @SequenceGenerator(name = "hora_extra_seq", sequenceName = "hora_extra_seq", allocationSize = 1)
     @Column(name = "id", nullable = false)
     private Long id;
 
