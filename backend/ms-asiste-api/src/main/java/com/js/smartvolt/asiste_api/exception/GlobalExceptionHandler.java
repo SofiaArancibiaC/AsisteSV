@@ -24,15 +24,21 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
-        return buildError(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage() != null ? ex.getMessage() : "Error interno del servidor");
+        String detalle = ex.getClass().getName() + ": " + (ex.getMessage() != null ? ex.getMessage() : "sin mensaje");
+        return buildError(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor", detalle);
     }
 
-    private ResponseEntity<Map<String, Object>> buildError(HttpStatus status, String message) {
+    private ResponseEntity<Map<String, Object>> buildError(HttpStatus status, String message, String detalle) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", LocalDateTime.now());
         body.put("status", status.value());
         body.put("error", status.getReasonPhrase());
         body.put("message", message);
+        body.put("detalle", detalle);
         return ResponseEntity.status(status).body(body);
+    }
+
+    private ResponseEntity<Map<String, Object>> buildError(HttpStatus status, String message) {
+        return buildError(status, message, "");
     }
 }
